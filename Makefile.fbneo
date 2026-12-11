@@ -167,8 +167,8 @@ FBNEO_CXX_FLAGS = $(FBNEO_INCFLAGS) $(FBNEO_COMMON_DEFINES) \
 # Compile FBNeo against circle-newlib standard C/C++ headers only (not Circle's
 # bare-metal kernel headers like circle/macros.h which define BIT(n) and clash
 # with FBNeo/MAME CPU cores).
-FBNEO_BASE_CFLAGS   := $(ARCH) -isystem $(CIRCLE_STDLIB_INSTALL_DIR)/include $(CIRCLE_STDLIB_INCLUDES) -I $(CIRCLEHOME)/addon/fatfs
-FBNEO_BASE_CPPFLAGS := $(ARCH) -isystem $(CIRCLE_STDLIB_INSTALL_DIR)/include $(CIRCLE_STDLIB_INCLUDES) -I $(CIRCLEHOME)/addon/fatfs
+FBNEO_BASE_CFLAGS   := $(ARCH) -isystem $(CIRCLE_STDLIB_INSTALL_DIR)/include $(CIRCLE_STDLIB_INCLUDES) -I $(CIRCLEHOME)/addon
+FBNEO_BASE_CPPFLAGS := $(ARCH) -isystem $(CIRCLE_STDLIB_INSTALL_DIR)/include $(CIRCLE_STDLIB_INCLUDES) -I $(CIRCLEHOME)/addon
 
 $(M68K_CPU_DIR)/m68kops.c: $(FBNEO_GEN_STAMP)
 	@:
