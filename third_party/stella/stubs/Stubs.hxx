@@ -1,5 +1,6 @@
 #include <ctime>
 #include "OSystem.hxx"
+#include "SerialPort.hxx"
 
 OSystem::OSystem()
 {
