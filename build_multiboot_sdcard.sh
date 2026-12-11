@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# build_multiboot_sdcard.sh - stages a combined 5-system Retro Bare-Metal
+# build_multiboot_sdcard.sh - stages a combined 6-system Retro Bare-Metal
 # multi-boot FAT32 SD card image for Raspberry Pi 4 & Pi 5 in
 # build/sdcard-multiboot/:
 #   1. Atari 7800 ProSystem   (BM7800)    -> /atari7800/{bios,roms,states}
@@ -8,12 +8,13 @@
 #   3. Commodore 64           (BMC64)     -> /C64/{bios,disks,carts,tapes,prg,snapshots}
 #   4. ColecoVision           (BMColeco)  -> /coleco/{bios,roms,states}
 #   5. Atari 2600 VCS         (BM2600)    -> /atari2600/{roms,states}
+#   6. FinalBurn Neo Arcade   (BMFBNeo)   -> /fbneo/{bios,roms,states,saves}
 #
 # Usage:
 #   ./build_multiboot_sdcard.sh [--from-staged DIR] [--bootmenu-dir DIR] \
 #                               [--coleco-dir DIR] [--a2600-dir DIR] \
-#                               [--bma800xl-zip FILE] [--bmc64-zip FILE] \
-#                               [--out DIR]
+#                               [--fbneo-dir DIR] [--bma800xl-zip FILE] \
+#                               [--bmc64-zip FILE] [--out DIR]
 #
 
 set -euo pipefail
@@ -23,6 +24,7 @@ STAGED_BM7800=""
 BOOTMENU_DIR="$SRC_DIR/build/bootmenu"
 COLECO_DIR="$SRC_DIR/build/coleco-kernels"
 A2600_DIR="$SRC_DIR/build/a2600-kernels"
+FBNEO_DIR="$SRC_DIR/build/fbneo-kernels"
 BMA800XL_ZIP=""
 BMC64_ZIP=""
 OUT_DIR="$SRC_DIR/build/sdcard-multiboot"
@@ -34,10 +36,11 @@ do
         --bootmenu-dir) BOOTMENU_DIR="$2"; shift 2 ;;
         --coleco-dir)   COLECO_DIR="$2"; shift 2 ;;
         --a2600-dir)    A2600_DIR="$2"; shift 2 ;;
+        --fbneo-dir)    FBNEO_DIR="$2"; shift 2 ;;
         --bma800xl-zip) BMA800XL_ZIP="$2"; shift 2 ;;
         --bmc64-zip)    BMC64_ZIP="$2"; shift 2 ;;
         --out)          OUT_DIR="$2"; shift 2 ;;
-        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--coleco-dir DIR] [--a2600-dir DIR] [--bma800xl-zip FILE] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--coleco-dir DIR] [--a2600-dir DIR] [--fbneo-dir DIR] [--bma800xl-zip FILE] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
     esac
 done
 
@@ -152,6 +155,12 @@ then
     exit 1
 fi
 
+if [ ! -s "$FBNEO_DIR/bmfbneo-rpi4.img" ] || [ ! -s "$FBNEO_DIR/bmfbneo-rpi5.img" ]
+then
+    echo "Missing bmfbneo-rpi4.img or bmfbneo-rpi5.img in $FBNEO_DIR" >&2
+    exit 1
+fi
+
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR" "$OUT_DIR/firmware" "$OUT_DIR/licenses"
 
@@ -240,13 +249,22 @@ mkdir -p "$OUT_DIR/atari2600/roms" "$OUT_DIR/atari2600/states"
 printf '%s\r\n' "Place Atari 2600 cartridge images here: .a26 .bin .rom .zip (no BIOS required)." > "$OUT_DIR/atari2600/roms/README.txt"
 printf '%s\r\n' "BM2600 saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/atari2600/states/README.txt"
 
-# 7. Merge licenses from all 5 projects.
+# 7. System 6: FinalBurn Neo Arcade (BMFBNeo) -> /fbneo/{bios,roms,states,saves}
+cp "$FBNEO_DIR/bmfbneo-rpi4.img" "$OUT_DIR/bmfbneo-rpi4.img"
+cp "$FBNEO_DIR/bmfbneo-rpi5.img" "$OUT_DIR/bmfbneo-rpi5.img"
+mkdir -p "$OUT_DIR/fbneo/bios" "$OUT_DIR/fbneo/roms" "$OUT_DIR/fbneo/states" "$OUT_DIR/fbneo/saves/fbneo"
+cp "$SRC_DIR/docs/FBNEO_BIOS_README.txt" "$OUT_DIR/fbneo/bios/README.txt"
+printf '%s\r\n' "Place FinalBurn Neo arcade ROM sets here: .zip .7z (BIOS zips go in /fbneo/bios/)." > "$OUT_DIR/fbneo/roms/README.txt"
+printf '%s\r\n' "BMFBNeo saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/fbneo/states/README.txt"
+printf '%s\r\n' "BMFBNeo arcade NVRAM, EEPROM, and high-score saves are stored here automatically." > "$OUT_DIR/fbneo/saves/README.txt"
+
+# 8. Merge licenses from all 6 projects.
 [ -d "$A800_ROOT/licenses" ] && cp -r "$A800_ROOT"/licenses/* "$OUT_DIR/licenses/"
 [ -d "$C64_ROOT/licenses" ]  && cp -r "$C64_ROOT"/licenses/*  "$OUT_DIR/licenses/"
 cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
 cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 
-# 8. Install 5-system Boot Menu kernels and multiboot configs.
+# 9. Install 6-system Boot Menu kernels and multiboot configs.
 cp "$BOOTMENU_DIR/bootmenu-rpi4.img" "$OUT_DIR/bootmenu-rpi4.img"
 cp "$BOOTMENU_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
 cp "$SRC_DIR/sdcard/multiboot/config.txt"           "$OUT_DIR/config.txt"
@@ -256,9 +274,10 @@ cp "$SRC_DIR/sdcard/multiboot/cmdline-bma800xl.txt" "$OUT_DIR/cmdline-bma800xl.t
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"    "$OUT_DIR/cmdline-bmc64.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt" "$OUT_DIR/cmdline-bmcoleco.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600.txt"   "$OUT_DIR/cmdline-bm2600.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmfbneo.txt"  "$OUT_DIR/cmdline-bmfbneo.txt"
 cp "$SRC_DIR/docs/MULTIBOOT_README.txt"             "$OUT_DIR/README.txt"
 
-# 9. Verify every required multiboot file is present and non-empty.
+# 10. Verify every required multiboot file is present and non-empty.
 REQUIRED=(
     "bootmenu-rpi4.img"
     "bootmenu-rpi5.img"
@@ -272,6 +291,8 @@ REQUIRED=(
     "bmcoleco-rpi5.img"
     "bm2600-rpi4.img"
     "bm2600-rpi5.img"
+    "bmfbneo-rpi4.img"
+    "bmfbneo-rpi5.img"
     "armstub8-rpi4.bin"
     "start4.elf"
     "fixup4.dat"
@@ -288,6 +309,7 @@ REQUIRED=(
     "cmdline-bmc64.txt"
     "cmdline-bmcoleco.txt"
     "cmdline-bm2600.txt"
+    "cmdline-bmfbneo.txt"
     "settings.txt"
     "README.txt"
     "tmp"
@@ -309,8 +331,13 @@ REQUIRED=(
     "coleco/states/README.txt"
     "atari2600/roms/README.txt"
     "atari2600/states/README.txt"
+    "fbneo/roms/README.txt"
+    "fbneo/bios/README.txt"
+    "fbneo/states/README.txt"
+    "fbneo/saves/README.txt"
     "licenses/Gearcoleco.txt"
     "licenses/Stella.txt"
+    "licenses/FBNeo.txt"
 )
 
 problems=0
@@ -331,4 +358,4 @@ then
     exit 1
 fi
 
-echo "Staged 5-system Retro Bare-Metal multi-boot SD card in $OUT_DIR"
+echo "Staged 6-system Retro Bare-Metal multi-boot SD card in $OUT_DIR"

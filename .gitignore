@@ -9,3 +9,4 @@ build/
 !sdcard/firmware/*.elf
 third_party/circle-stdlib/
 !third_party/circle-stdlib/.gitkeep
+third_party/fbneo/

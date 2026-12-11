@@ -255,6 +255,12 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
 	assert(strstr(cfg, "last=bm2600") != NULL);
 
+	bm_bootmenu_parse_cfg("last=bmfbneo\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_BMFBNEO);
+	assert(s.timeout_seconds == 5);
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bmfbneo") != NULL);
+
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4), "bm7800-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 5), "bm7800-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 4), "bma800xl-rpi4.img") == 0);
@@ -265,6 +271,8 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600, 4), "bm2600-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600, 5), "bm2600-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 4), "bmfbneo-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 5), "bmfbneo-rpi5.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "kernel=bm7800-rpi4.img") != NULL);
@@ -298,6 +306,12 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bm2600-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bm2600-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm2600.txt") != NULL);
+
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMFBNEO, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bmfbneo-rpi4.img") != NULL);
+	assert(strstr(tb, "kernel=bmfbneo-rpi5.img") != NULL);
+	assert(strstr(tb, "device_tree_address=0x08000000") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bmfbneo.txt") != NULL);
 
 	/* C64 ROM filename + size matching (canonical & VICE 3.x names) */
 	assert(bm_c64_match_rom_slot("kernal", 8192) == BM_C64_ROM_KERNAL);

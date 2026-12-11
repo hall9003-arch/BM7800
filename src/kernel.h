@@ -87,6 +87,7 @@ public:
 
   // Called (through host.h) from the emulator on core 1.
   int VideoInit(int width, int height, uint8_t **pixels, int *pitch);
+  int VideoInitRgb565(int width, int height, uint16_t **pixels, int *pitch_bytes);
   void DisplaySize(int *width, int *height);
   bool DisplayMatchRate(double fps);
   bool DisplayResolutionChoice(void);

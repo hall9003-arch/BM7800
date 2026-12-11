@@ -128,10 +128,17 @@ inline uint32_t Scale4(uint32_t p00, uint32_t p01, uint32_t p10, uint32_t p11,
   return Saturate(rb) | (Saturate(ag) << 8);
 }
 
+inline uint32_t Rgb565ToArgb32(uint16_t c) {
+  unsigned r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+  return 0xFF000000u | (((r << 3) | (r >> 2)) << 16) |
+         (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+}
+
 } // namespace
 
 Pi4Scaler::Pi4Scaler(void)
     : m_bCrt(false), m_bSmooth(false), m_bCurvature(false), m_nPitch(0),
+      m_nBytesPerPixel(1),
       m_nViewX(0), m_nViewY(0), m_nViewW(0), m_nViewH(0), m_nDestW(0),
       m_nDestH(0), m_pCol0(0), m_pCol1(0), m_pColW(0), m_pRow0(0), m_pRow1(0),
       m_pRowA(0), m_pRowB(0), m_pLines(0), m_pTexture(0), m_nTexPitch(0),
@@ -174,12 +181,13 @@ void Pi4Scaler::SetPalette(int index, uint32_t rgb) {
 }
 
 bool Pi4Scaler::Configure(unsigned src_pitch, int vx, int vy, int vw, int vh,
-                          unsigned dw, unsigned dh) {
+                          unsigned dw, unsigned dh, unsigned bytes_per_pixel) {
   Free();
   if (vw <= 0 || vh <= 0 || dw == 0 || dh == 0) {
     return false;
   }
   m_nPitch = src_pitch;
+  m_nBytesPerPixel = bytes_per_pixel == 2 ? 2 : 1;
   m_nViewX = vx;
   m_nViewY = vy;
   m_nViewW = vw;
@@ -336,9 +344,16 @@ void Pi4Scaler::Prepare(const uint8_t *src, unsigned item) {
   if (m_pTexture != 0) {
     // With curvature: the line in colour.
     uint32_t *__restrict t = m_pTexture + (unsigned long)item * m_nTexPitch;
-    s += m_nViewX;
-    for (int x = 0; x < m_nViewW; x++) {
-      t[x] = m_Palette[s[x]];
+    if (m_nBytesPerPixel == 2) {
+      const uint16_t *__restrict s16 = (const uint16_t *)s + m_nViewX;
+      for (int x = 0; x < m_nViewW; x++) {
+        t[x] = Rgb565ToArgb32(s16[x]);
+      }
+    } else {
+      s += m_nViewX;
+      for (int x = 0; x < m_nViewW; x++) {
+        t[x] = m_Palette[s[x]];
+      }
     }
     return;
   }
@@ -348,6 +363,24 @@ void Pi4Scaler::Prepare(const uint8_t *src, unsigned item) {
   uint32_t *__restrict line = m_pLines + (unsigned long)item * m_nDestW;
   const uint32_t *pal = m_Palette;
   const unsigned dw = m_nDestW;
+  if (m_nBytesPerPixel == 2) {
+    const uint16_t *__restrict s16 = (const uint16_t *)s;
+    if (!m_bSmooth) {
+      for (unsigned x = 0; x < dw; x++) {
+        line[x] = Rgb565ToArgb32(s16[m_pCol0[x]]);
+      }
+      return;
+    }
+    for (unsigned x = 0; x < dw; x++) {
+      uint32_t p0 = Rgb565ToArgb32(s16[m_pCol0[x]]);
+      uint32_t p1 = Rgb565ToArgb32(s16[m_pCol1[x]]);
+      uint32_t w1 = m_pColW[x], w0 = 256 - w1;
+      uint32_t rb = ((p0 & LowBytes) * w0 + (p1 & LowBytes) * w1) >> 8;
+      uint32_t ag = (((p0 >> 8) & LowBytes) * w0 + ((p1 >> 8) & LowBytes) * w1) >> 8;
+      line[x] = (rb & LowBytes) | ((ag & LowBytes) << 8);
+    }
+    return;
+  }
   if (!m_bSmooth) {
     for (unsigned x = 0; x < dw; x++) {
       line[x] = pal[s[m_pCol0[x]]];

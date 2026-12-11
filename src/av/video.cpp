@@ -73,13 +73,20 @@ void FillFrameBuffer(void *dst, uint64_t value, unsigned long bytes) {
   }
 }
 
+inline uint32_t Rgb565ToArgb32(uint16_t c) {
+  unsigned r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+  return 0xFF000000u | (((r << 3) | (r >> 2)) << 16) |
+         (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+}
+
 } // namespace
 
 Pi4Video::Pi4Video(void)
     : m_pFrameBuffer(0), m_nDepth(0), m_nWidth(0), m_nHeight(0), m_nPitch(0),
       m_nPages(2), m_nBackPage(1), m_nDisplayWidth(0), m_nDisplayHeight(0),
       m_nLastVsync(0), m_nVsyncPeriod(0), m_pSource(0),
-      m_nSourceWidth(0), m_nSourceHeight(0), m_nViewX(0), m_nViewY(0),
+      m_nSourceWidth(0), m_nSourceHeight(0), m_nSourceBpp(1), m_nSourcePitch(0),
+      m_nViewX(0), m_nViewY(0),
       m_nViewW(0), m_nViewH(0), m_nDestX(0), m_nDestY(0), m_nDestW(0),
       m_nDestH(0), m_nRepeat(1), m_pColumn(0), m_bFiltered(false),
       m_bCrt(false), m_bSmooth(false), m_bCurvature(false),
@@ -131,7 +138,8 @@ bool Pi4Video::TakeFrameBuffer(unsigned width, unsigned height,
   return false;
 }
 
-bool Pi4Video::Initialize(bool crt, bool smooth, bool curvature, Driver driver) {
+bool Pi4Video::Initialize(bool crt, bool smooth, bool curvature, Driver driver,
+                          bool rgb565) {
   m_Driver = driver;
   m_bCrt = crt;
   m_bSmooth = smooth;
@@ -152,10 +160,16 @@ bool Pi4Video::Initialize(bool crt, bool smooth, bool curvature, Driver driver) 
   m_bFiltered = crt || smooth;
   bool ok;
   if (!m_bFiltered) {
-    // Sharp pixels: 8-bit indexed colour, what atari800 draws, the size of
-    // the display; 16-bit is the fall back if the firmware refuses it.
-    static const unsigned depths[] = {8, 16};
-    ok = TakeFrameBuffer(m_nDisplayWidth, m_nDisplayHeight, depths, 2);
+    if (rgb565) {
+      // Sharp true-colour pixels (e.g. FBNeo RGB565): 16-bit or 32-bit FB.
+      static const unsigned depths[] = {16, 32};
+      ok = TakeFrameBuffer(m_nDisplayWidth, m_nDisplayHeight, depths, 2);
+    } else {
+      // Sharp pixels: 8-bit indexed colour, what atari800 draws, the size of
+      // the display; 16-bit is the fall back if the firmware refuses it.
+      static const unsigned depths[] = {8, 16};
+      ok = TakeFrameBuffer(m_nDisplayWidth, m_nDisplayHeight, depths, 2);
+    }
   } else {
     // Filtered pictures are drawn a pixel at a time by the ARM, so their
     // size is limited; the firmware scales a smaller framebuffer up to fill
@@ -244,17 +258,21 @@ void Pi4Video::ClearPages(void) {
   }
 }
 
-int Pi4Video::Allocate(int width, int height, uint8_t **pixels, int *pitch) {
+int Pi4Video::Allocate(int width, int height, uint8_t **pixels, int *pitch,
+                       unsigned bytes_per_pixel) {
   if (m_pFrameBuffer == 0) {
     return -1;
   }
+  unsigned bpp = bytes_per_pixel == 2 ? 2 : 1;
   delete[] m_pSource;
-  m_pSource = new uint8_t[(size_t)width * height];
-  memset(m_pSource, 0, (size_t)width * height);
+  m_pSource = new uint8_t[(size_t)width * height * bpp];
+  memset(m_pSource, 0, (size_t)width * height * bpp);
   m_nSourceWidth = width;
   m_nSourceHeight = height;
+  m_nSourceBpp = bpp;
+  m_nSourcePitch = (unsigned)width * bpp;
   *pixels = m_pSource;
-  *pitch = width;
+  *pitch = (int)m_nSourcePitch;
   SetView(0, 0, width, height, (double)width / height, 1.0);
   return 0;
 }
@@ -315,8 +333,8 @@ void Pi4Video::SetView(int x, int y, int w, int h, double aspect,
   m_nDestY = (m_nHeight - dest_h) / 2;
 
   if (m_bFiltered) {
-    m_bScalerReady = m_Scaler.Configure((unsigned)m_nSourceWidth, x, y, w, h,
-                                        dest_w, dest_h);
+    m_bScalerReady = m_Scaler.Configure(m_nSourcePitch, x, y, w, h,
+                                        dest_w, dest_h, m_nSourceBpp);
     if (!m_bScalerReady) {
       CLogger::Get()->Write(FromVideo, LogError, "Not enough memory to scale the picture");
     }
@@ -373,8 +391,25 @@ void Pi4Video::DrawSharp(uint8_t *page) {
     return;
   }
   for (int y = 0; y < m_nViewH; y++) {
-    const uint8_t *src = m_pSource + (size_t)(m_nViewY + y) * m_nSourceWidth;
-    if (m_nDepth == 8) {
+    const uint8_t *src = m_pSource + (size_t)(m_nViewY + y) * m_nSourcePitch;
+    if (m_nSourceBpp == 2) {
+      const uint16_t *src16 = (const uint16_t *)src;
+      if (m_nDepth == 32) {
+        uint32_t *line32 = (uint32_t *)line;
+        for (unsigned i = 0; i < m_nDestW; i++) {
+          line32[i] = Rgb565ToArgb32(src16[m_pColumn[i]]);
+        }
+      } else if (m_nDepth == 16) {
+        uint16_t *line16 = (uint16_t *)line;
+        for (unsigned i = 0; i < m_nDestW; i++) {
+          line16[i] = src16[m_pColumn[i]];
+        }
+      } else {
+        for (unsigned i = 0; i < m_nDestW; i++) {
+          line[i] = (uint8_t)(src16[m_pColumn[i]] >> 8);
+        }
+      }
+    } else if (m_nDepth == 8) {
       for (unsigned i = 0; i < m_nDestW; i++) {
         line[i] = src[m_pColumn[i]];
       }
@@ -641,8 +676,8 @@ void Pi4Video::SetViewKms(int x, int y, int w, int h, double aspect,
     m_nKmsSrcH = src_h;
     // While the GPU draws, the ARM's scaler isn't needed (it is set up
     // again if the ARM takes over).
-    m_bScalerReady = m_pGpu == 0 && m_Scaler.Configure((unsigned)m_nSourceWidth, x, y, w,
-                                                       h, src_w, src_h);
+    m_bScalerReady = m_pGpu == 0 && m_Scaler.Configure(m_nSourcePitch, x, y, w,
+                                                       h, src_w, src_h, m_nSourceBpp);
     if (m_pGpu == 0 && !m_bScalerReady) {
       CLogger::Get()->Write(FromVideo, LogError, "Not enough memory to scale the picture");
       return;
@@ -683,10 +718,18 @@ void Pi4Video::PresentKms(bool wait_vsync) {
   } else {
     // The view in colour, as it is; the HVS scales it.
     for (int y = 0; y < m_nViewH; y++) {
-      const uint8_t *src = m_pSource + (size_t)(m_nViewY + y) * m_nSourceWidth + m_nViewX;
+      const uint8_t *src = m_pSource + (size_t)(m_nViewY + y) * m_nSourcePitch;
       uint32_t *dst = buffer + (size_t)y * pitch;
-      for (int x = 0; x < m_nViewW; x++) {
-        dst[x] = m_Palette32[src[x]];
+      if (m_nSourceBpp == 2) {
+        const uint16_t *src16 = (const uint16_t *)src + m_nViewX;
+        for (int x = 0; x < m_nViewW; x++) {
+          dst[x] = Rgb565ToArgb32(src16[x]);
+        }
+      } else {
+        src += m_nViewX;
+        for (int x = 0; x < m_nViewW; x++) {
+          dst[x] = m_Palette32[src[x]];
+        }
       }
     }
   }
@@ -728,16 +771,16 @@ void Pi4Video::ConfigureGpu(void) {
   if (m_pKms != 0) {
 #if RASPPI >= 5
     ok = m_pKms->BuffersBelow(v3d::Gpu::MappedBytes) &&
-         m_pGpu->Configure((unsigned)m_nSourceWidth, m_nViewX, m_nViewY, m_nViewW, m_nViewH,
-                           m_nKmsSrcW, m_nKmsSrcH);
+         m_pGpu->Configure(m_nSourcePitch, m_nViewX, m_nViewY, m_nViewW, m_nViewH,
+                           m_nKmsSrcW, m_nKmsSrcH, m_nSourceBpp);
 #else
-    ok = m_pGpu->Configure((unsigned)m_nSourceWidth, m_nViewX, m_nViewY, m_nViewW, m_nViewH,
-                           m_nKmsSrcW, m_nKmsSrcH);
+    ok = m_pGpu->Configure(m_nSourcePitch, m_nViewX, m_nViewY, m_nViewW, m_nViewH,
+                           m_nKmsSrcW, m_nKmsSrcH, m_nSourceBpp);
 #endif
   } else {
     ok = v3d::Gpu::Reachable(Page(0), (size_t)m_nPages * m_nHeight * m_nPitch) &&
-         m_pGpu->Configure((unsigned)m_nSourceWidth, m_nViewX, m_nViewY, m_nViewW, m_nViewH,
-                           m_nDestW, m_nDestH);
+         m_pGpu->Configure(m_nSourcePitch, m_nViewX, m_nViewY, m_nViewW, m_nViewH,
+                           m_nDestW, m_nDestH, m_nSourceBpp);
   }
   if (!ok) {
     DropGpu("can't draw this picture");

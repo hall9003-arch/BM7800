@@ -33,11 +33,12 @@ enum bm_boot_target {
 	BM_TARGET_BMC64    = 2,
 	BM_TARGET_BMCOLECO = 3,
 	BM_TARGET_BM2600   = 4,
-	BM_TARGET_COUNT    = 5
+	BM_TARGET_BMFBNEO  = 5,
+	BM_TARGET_COUNT    = 6
 };
 
 struct bm_bootmenu_settings {
-	int last_target;      /* BM_TARGET_BM7800 .. BM_TARGET_BM2600 */
+	int last_target;      /* BM_TARGET_BM7800 .. BM_TARGET_BMFBNEO */
 	int timeout_seconds;  /* 0 = off, else 3, 5, 10 */
 };
 

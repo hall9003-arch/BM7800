@@ -41,10 +41,16 @@ jobs:
           path: ~/.cache/bm7800/toolchains
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
-      - name: Ensure scripts are executable
-        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh tools/version.sh
+      - name: Cache FinalBurn Neo source snapshot
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bm7800/fbneo
+          key: fbneo-9ca62cec02
 
-      - name: Build ${{ matrix.board }} (BM7800 + Boot Menu + BMColeco + BM2600)
+      - name: Ensure scripts are executable
+        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
+
+      - name: Build ${{ matrix.board }} (BM7800 + Boot Menu + BMColeco + BM2600 + BMFBNeo)
         run: ./build_sdcard.sh ${{ matrix.board }} --skip-tests
 
       - name: Upload ${{ matrix.board }} BM7800 SD card files
@@ -76,6 +82,14 @@ jobs:
         with:
           name: a2600-${{ matrix.board }}
           path: build/a2600-kernels/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload ${{ matrix.board }} BMFBNeo kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: fbneo-${{ matrix.board }}
+          path: build/fbneo-kernels/
           if-no-files-found: error
           retention-days: 1
 
@@ -113,6 +127,13 @@ jobs:
           path: build/a2600-kernels
           merge-multiple: true
 
+      - name: Download Pi 4 and Pi 5 BMFBNeo kernels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fbneo-*
+          path: build/fbneo-kernels
+          merge-multiple: true
+
       - name: Verify standalone BM7800 SD card package
         run: |
           chmod +x check_release_files.sh build_multiboot_sdcard.sh tools/version.sh
@@ -125,12 +146,12 @@ jobs:
           path: build/sdcard/
           if-no-files-found: error
 
-      - name: Assemble 5-system Retro multi-boot SD card (7800 + 800XL + C64 + ColecoVision + 2600)
+      - name: Assemble 6-system Retro multi-boot SD card (7800 + 800XL + C64 + ColecoVision + 2600 + FBNeo)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --out build/sdcard-multiboot
+        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneo-dir build/fbneo-kernels --out build/sdcard-multiboot
 
-      - name: Upload 5-system Retro multi-boot SD card image
+      - name: Upload 6-system Retro multi-boot SD card image
         uses: actions/upload-artifact@v4
         with:
           name: bm-retro-multiboot-pi4-pi5

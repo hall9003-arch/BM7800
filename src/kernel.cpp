@@ -244,9 +244,14 @@ bool CKernel::Initialize(void) {
   } else if (strcmp(video_driver, "firmware") == 0) {
     driver = Pi4Video::Driver::Firmware;
   }
+  bool rgb565 = false;
+#ifdef EMU_VIDEO_RGB565
+  rgb565 = true;
+#endif
   if (!mVideo.Initialize(mOptions.GetBool("crt_shader", false),
                          mOptions.GetBool("smooth", false),
-                         mOptions.GetBool("crt_curvature", false), driver)) {
+                         mOptions.GetBool("crt_curvature", false), driver,
+                         rgb565)) {
     return false;
   }
   mLog.Flush();
@@ -284,10 +289,15 @@ TShutdownMode CKernel::Run(void) {
   mEmulatorCore.Launch();
 
   // Bring up the V3D 3D GPU (4.2 on Pi 4, 7.1 on Pi 5) for CRT/smooth shaders.
-  // Max Atari 7800 surface is 320x292 (PAL full display area).
+#ifndef EMU_MAX_FB_W
+#define EMU_MAX_FB_W 320
+#endif
+#ifndef EMU_MAX_FB_H
+#define EMU_MAX_FB_H 292
+#endif
   if (mOptions.GetBool("crt_gpu", true) && mGpu.Initialize() && mGpu.ClearTest() &&
       mRenderer.Initialize(&mGpu, 4096, 2160) &&
-      mCrt.Initialize(&mGpu, &mRenderer, 320, 292)) {
+      mCrt.Initialize(&mGpu, &mRenderer, EMU_MAX_FB_W, EMU_MAX_FB_H)) {
     bool ok = true;
     if (mOptions.GetBool("crt_gpu_test", false)) {
       ok = mRenderer.CopyTest() && mCrt.Test();
@@ -858,7 +868,15 @@ int CKernel::GpioJoystick(int port) {
 //
 
 int CKernel::VideoInit(int width, int height, uint8_t **pixels, int *pitch) {
-  return mVideo.Allocate(width, height, pixels, pitch);
+  return mVideo.Allocate(width, height, pixels, pitch, 1);
+}
+
+int CKernel::VideoInitRgb565(int width, int height, uint16_t **pixels,
+                             int *pitch_bytes) {
+  uint8_t *raw = 0;
+  int r = mVideo.Allocate(width, height, &raw, pitch_bytes, 2);
+  *pixels = (uint16_t *)raw;
+  return r;
 }
 
 void CKernel::VideoSetView(int x, int y, int w, int h, double aspect) {
@@ -1053,6 +1071,11 @@ void host_yield(void) { CScheduler::Get()->Yield(); }
 
 int host_video_init(int width, int height, uint8_t **pixels, int *pitch) {
   return CKernel::Get()->VideoInit(width, height, pixels, pitch);
+}
+
+int host_video_init_rgb565(int width, int height, uint16_t **pixels,
+                           int *pitch_bytes) {
+  return CKernel::Get()->VideoInitRgb565(width, height, pixels, pitch_bytes);
 }
 
 void host_video_set_view(int x, int y, int w, int h, double aspect) {

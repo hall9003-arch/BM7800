@@ -54,6 +54,9 @@ void host_yield(void);
 
 /* Allocates the emulator's 8-bit indexed frame buffer. */
 int host_video_init(int width, int height, uint8_t **pixels, int *pitch);
+/* Allocates a 16-bit RGB565 true-colour frame buffer (pitch is in bytes). */
+int host_video_init_rgb565(int width, int height, uint16_t **pixels,
+                           int *pitch_bytes);
 /* Area of the frame buffer that is shown, and its display aspect ratio
    (width / height). */
 void host_video_set_view(int x, int y, int w, int h, double aspect);

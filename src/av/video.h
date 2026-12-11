@@ -84,11 +84,14 @@ public:
 
   // Core 0, at start up: takes a double buffered framebuffer and, if asked
   // to, the HVS. CRT, SMOOTH and CURVATURE are the crt_shader, smooth and
-  // crt_curvature options.
-  bool Initialize(bool crt, bool smooth, bool curvature, Driver driver);
+  // crt_curvature options. RGB565 requests a 16/32-bit true-colour framebuffer
+  // even in sharp mode (for emulators like FBNeo that output RGB565 directly).
+  bool Initialize(bool crt, bool smooth, bool curvature, Driver driver,
+                  bool rgb565 = false);
 
   // Core 1, from the emulator (see host.h).
-  int Allocate(int width, int height, uint8_t **pixels, int *pitch);
+  int Allocate(int width, int height, uint8_t **pixels, int *pitch,
+               unsigned bytes_per_pixel = 1);
   void SetView(int x, int y, int w, int h, double aspect, double scale);
   void SetPalette(int index, uint32_t rgb);
   void UpdatePalette(void);
@@ -143,10 +146,12 @@ private:
   u64 m_nLastVsync;       // when the last wait for vsync ended (clock ticks)
   u64 m_nVsyncPeriod;     // shortest time seen between two; 0 if unknown
 
-  // The emulator draws into this 8-bit indexed buffer.
+  // The emulator draws into this 8-bit indexed or 16-bit RGB565 buffer.
   uint8_t *m_pSource;
   int m_nSourceWidth;
   int m_nSourceHeight;
+  unsigned m_nSourceBpp;
+  unsigned m_nSourcePitch;
 
   // The part of it shown, and where it goes on the screen.
   int m_nViewX, m_nViewY, m_nViewW, m_nViewH;

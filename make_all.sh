@@ -30,8 +30,8 @@ BOARD=${BOARD:-pi4}
 RASPI=${BOARD#pi}
 
 case "$RASPI" in
-    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4; COLECO=bmcoleco-rpi4; A2600=bm2600-rpi4 ;;
-    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600-rpi5 ;;
+    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4; COLECO=bmcoleco-rpi4; A2600=bm2600-rpi4; FBNEO=bmfbneo-rpi4 ;;
+    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600-rpi5; FBNEO=bmfbneo-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -96,7 +96,7 @@ echo "BUILD CIRCLE-STDLIB for Raspberry Pi $RASPI (64-bit)"
 echo "=============================================================="
 cd "$CIRCLE_STDLIB"
 find . -name config.cache -delete
-./configure --raspberrypi=$RASPI --kernel-max-size 16 -p aarch64-none-elf-
+./configure --raspberrypi=$RASPI --kernel-max-size 96 -p aarch64-none-elf-
 make -C libs/circle clean >/dev/null 2>&1 || true
 make -j"$(nproc)"
 
@@ -137,5 +137,12 @@ echo "BUILD BM2600 (${A2600}.img)"
 echo "=============================================================="
 rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
 make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD BMFBNEO (${FBNEO}.img)"
+echo "=============================================================="
+"$SRC_DIR/get_fbneo.sh"
+rm -f src/fbneo/*.o src/fbneo/*.d build/fbneo/kernel.o build/fbneo/logging.o "${FBNEO}.img" "${FBNEO}.elf" "${FBNEO}.lst" "${FBNEO}.map"
+make -f Makefile.fbneo TARGET="$FBNEO" -j"$(nproc)"
 echo
-echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, and ${A2600}.img for $BOARD"
+echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEO}.img for $BOARD"

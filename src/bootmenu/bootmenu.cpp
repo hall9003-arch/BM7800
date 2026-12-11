@@ -499,6 +499,7 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
   case BM_TARGET_BM2600:   msg = "Booting Atari 2600 VCS (BM2600 / Stella)..."; break;
+  case BM_TARGET_BMFBNEO:  msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
   default: break;
   }
   Render(-1.0, msg, false);
@@ -643,7 +644,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   char sub[96];
   snprintf(sub, sizeof sub, "%s  |  v%s (%s)",
            CMachineInfo::Get()->GetMachineName(), BM7800_VERSION, BM7800_GIT);
-  DrawTextCentered(38, sub, kColMuted, 1);
+  DrawTextCentered(37, sub, kColMuted, 1);
 
   static const char *const kTitles[BM_TARGET_COUNT] = {
       "1. ATARI 7800 ProSystem  (BM7800)",
@@ -651,6 +652,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "3. COMMODORE 64          (BMC64)",
       "4. COLECOVISION          (BMColeco)",
       "5. ATARI 2600 VCS        (BM2600)",
+      "6. FINALBURN NEO ARCADE  (BMFBNeo)",
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
@@ -658,11 +660,12 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "VICE Bare-Metal | SD:/C64/{bios,disks,carts,tapes,prg}",
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
       "Stella 2600 VCS | SD:/atari2600/{roms,states}",
+      "FBNeo Arcade (CPS/NeoGeo/80s-90s) | SD:/fbneo/{roms,bios}",
   };
 
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
     bool sel = (m_nSelected == i);
-    int cy = 52 + i * 42;
+    int cy = 49 + i * 35;
     const char *detail = kDetails[i];
     const char *badge = m_bTargetReady[i] ? "[READY]" : "[MISSING]";
     uint32_t badge_col = m_bTargetReady[i] ? kColReady : kColError;
@@ -671,11 +674,11 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       badge = "[NO ROMS]";
       badge_col = kColError;
     }
-    FillRect(38, cy, 564, 38, sel ? kColCardSel : kColCard);
-    DrawBorder(38, cy, 564, 38, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, cy + 6, kTitles[i], sel ? kColGold : kColText, 1);
-    DrawText(52, cy + 21, detail, kColMuted, 1);
-    DrawText(522, cy + 6, badge, badge_col, 1);
+    FillRect(38, cy, 564, 32, sel ? kColCardSel : kColCard);
+    DrawBorder(38, cy, 564, 32, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, cy + 5, kTitles[i], sel ? kColGold : kColText, 1);
+    DrawText(52, cy + 18, detail, kColMuted, 1);
+    DrawText(522, cy + 5, badge, badge_col, 1);
   }
 
   // Row 5: Auto-Boot timer setting
@@ -712,7 +715,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
     DrawTextCentered(320, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
   }
 
-  DrawTextCentered(334, "Up/Down: Select   Enter/A/Fire: Boot   1-5: Quick Launch", kColMuted, 1);
+  DrawTextCentered(334, "Up/Down: Select   Enter/A/Fire: Boot   1-6: Quick Launch", kColMuted, 1);
 }
 
 //
@@ -899,6 +902,8 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_KP_4:       return NavBootColeco;
     case K_1 + 4:
     case K_KP_5:       return NavBoot2600;
+    case K_1 + 5:
+    case K_KP_6:       return NavBootFBNeo;
     case K_POWER:      return NavPowerOff;
     default:           return NavNone;
     }
@@ -1042,6 +1047,11 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
       case NavBoot2600:
         m_nSelected = BM_TARGET_BM2600;
         if (!LaunchTarget(BM_TARGET_BM2600, status_msg, sizeof status_msg))
+          status_err = true;
+        break;
+      case NavBootFBNeo:
+        m_nSelected = BM_TARGET_BMFBNEO;
+        if (!LaunchTarget(BM_TARGET_BMFBNEO, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavPowerOff:
