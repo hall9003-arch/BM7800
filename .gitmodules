@@ -1,0 +1,5 @@
+[submodule "third_party/circle-stdlib"]
+	path = third_party/circle-stdlib
+	url = https://github.com/smuehlst/circle-stdlib
+	branch = v21
+	ignore = dirty

@@ -1,0 +1,225 @@
+/*
+ * bm7800_test.c - PC unit tests for BM7800 core enhancements, input, and OSD.
+ */
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "host.h"
+#include "bm7800.h"
+#include "input.h"
+#include "osd.h"
+
+#include "Cartridge.h"
+#include "Memory.h"
+#include "ProSystem.h"
+#include "Region.h"
+
+/* ---- Minimal host/platform stubs for linking input.c and osd.c ---------- */
+
+struct bm7800_config bm_cfg = {
+	REGION_AUTO, REGION_PALETTE_PROSYSTEM, BM7800_BORDER_NORMAL,
+	0, 60, 0, 0, 0, 0, 1, 0, 0
+};
+
+const char *host_option(const char *name, const char *def) { (void)name; return def; }
+int host_option_int(const char *name, int def) { (void)name; return def; }
+double host_option_double(const char *name, double def) { (void)name; return def; }
+int host_option_set(const char *name, const char *val) { (void)name; (void)val; return 1; }
+int host_options_save(void) { return 1; }
+double host_time(void) { return 0.0; }
+int host_key_event(int *u, int *p) { (void)u; (void)p; return 0; }
+int host_key_down(int u) { (void)u; return 0; }
+unsigned host_key_modifiers(void) { return 0; }
+int host_pad_state(int pad) { (void)pad; return -1; }
+int host_pad_input(int pad, struct host_pad_input *in) { (void)pad; (void)in; return 0; }
+int host_gpio_joystick(int port) { (void)port; return 0; }
+unsigned host_usb_stick(int n) { (void)n; return 0; }
+const char *host_usb_root(int n) { (void)n; return "USB:/"; }
+void host_reboot(void) {}
+void host_power_off(void) {}
+const char *host_model_name(void) { return "Test Host"; }
+int host_display_resolution_choice(void) { return 0; }
+int host_log_destination(void) { return HOST_LOG_OFF; }
+int host_set_log_destination(int d) { (void)d; return 1; }
+
+int bm7800_load_cart(const char *p) { (void)p; return 0; }
+void bm7800_reset_cart(void) {}
+void bm7800_pulse_console(int i) { (void)i; }
+int bm7800_save_state(int s) { (void)s; return 0; }
+int bm7800_load_state(int s) { (void)s; return 0; }
+void bm7800_apply_video(void) {}
+void bm7800_apply_palette(void) {}
+int bm7800_save_config(void) { return 1; }
+void bm7800_show_toast(const char *m) { (void)m; }
+int bm7800_is_cart_loaded(void) { return 0; }
+const char *bm7800_cart_name(void) { return "(None)"; }
+const char *bm7800_cart_info(void) { return ""; }
+double bm7800_target_fps(void) { return 59.92; }
+double bm7800_display_hz(void) { return 60.0; }
+int bm7800_vsync_locked(void) { return 1; }
+
+/* ---- Helper to synthesize an A78 ROM image ------------------------------ */
+
+static uint8_t *make_a78(uint32_t rom_size, uint8_t ver, const char *title,
+                         uint8_t hi_type, uint8_t lo_type, uint8_t region,
+                         uint8_t xm_byte)
+{
+	uint8_t *img = (uint8_t *)calloc(1, 128 + rom_size);
+	assert(img != NULL);
+	img[0] = ver;
+	memcpy(img + 1, "ATARI7800", 9);
+	if (title)
+		strncpy((char *)(img + 17), title, 32);
+	img[49] = (uint8_t)((rom_size >> 24) & 0xFF);
+	img[50] = (uint8_t)((rom_size >> 16) & 0xFF);
+	img[51] = (uint8_t)((rom_size >> 8) & 0xFF);
+	img[52] = (uint8_t)(rom_size & 0xFF);
+	img[53] = hi_type;
+	img[54] = lo_type;
+	img[55] = 1;
+	img[56] = 1;
+	img[57] = region;
+	img[63] = xm_byte;
+	return img;
+}
+
+static void test_a78_supergame_256k_and_pokey800(void)
+{
+	uint32_t sz = 256 * 1024;
+	uint8_t *img = make_a78(sz, 3, "HOMEBREW 256K   ", 0x80, 0x06, 0, 0x00);
+	/* Mark bank 12 byte 0 and last bank (15) byte 0 distinctly */
+	img[128 + 12 * 16384] = 0xAB;
+	img[128 + 15 * 16384] = 0xCD;
+
+	assert(cartridge_Load(false, img, 128 + sz));
+	assert(strcmp(cartridge_title, "HOMEBREW 256K") == 0);
+	assert(cartridge_type == CARTRIDGE_TYPE_SUPERCART_RAM);
+	assert(cartridge_pokey_address == 0x0800);
+	assert(!cartridge_bankset);
+
+	prosystem_Reset();
+	/* Fixed last bank (15) at $C000 */
+	assert(memory_Read(0xC000) == 0xCD);
+	/* Switch to bank 12 at $8000 (impossible when upstream clamped data < 9) */
+	cartridge_Write(0x8000, 12);
+	assert(memory_Read(0x8000) == 0xAB);
+
+	prosystem_Close(false);
+	free(img);
+	printf("PASS: test_a78_supergame_256k_and_pokey800\n");
+}
+
+static void test_bankset_split_rom(void)
+{
+	/* 64KB total = 32KB CPU half + 32KB MARIA half */
+	uint32_t sz = 64 * 1024;
+	uint8_t *img = make_a78(sz, 3, "BANKSET TEST", 0x20, 0x00, 0, 0x00);
+	img[128 + 0] = 0x11;          /* CPU half offset 0 -> $8000 */
+	img[128 + 32768 + 0] = 0x22;  /* MARIA half offset 0 -> $8000 */
+
+	assert(cartridge_Load(false, img, 128 + sz));
+	assert(cartridge_bankset);
+	assert(cartridge_type == CARTRIDGE_TYPE_NORMAL);
+
+	prosystem_Reset();
+	assert(memory_ram[0x8000] == 0x11);
+	assert(memory_maria_rom[0x8000] == 0x22);
+
+	prosystem_Close(false);
+	free(img);
+	printf("PASS: test_bankset_split_rom\n");
+}
+
+static void test_xm_banked_ram_and_savestate(void)
+{
+	uint32_t sz = 128 * 1024;
+	uint8_t *img = make_a78(sz, 3, "XM TEST", 0x00, 0x02, 1, 0x01);
+	size_t save_sz;
+	char *save_buf;
+
+	assert(cartridge_Load(false, img, 128 + sz));
+	assert(cartridge_xm);
+	assert(cartridge_pokey_address == 0x0450);
+
+	prosystem_Reset();
+	assert(region_IsPAL());
+
+	/* Enable XM RAM (bit 3) bank 2 */
+	memory_Write(0x0470, 0x08 | 0x02);
+	memory_Write(0x4123, 0x5A);
+	assert(memory_Read(0x4123) == 0x5A);
+
+	/* Switch to XM RAM bank 5 -> independent memory */
+	memory_Write(0x0470, 0x08 | 0x05);
+	assert(memory_Read(0x4123) == 0x00);
+	memory_Write(0x4123, 0xA5);
+
+	/* Save state, overwrite RAM, reload state, verify both banks restored */
+	save_sz = prosystem_SaveSize(true);
+	save_buf = (char *)calloc(1, save_sz);
+	assert(save_buf != NULL);
+	assert(prosystem_Save(save_buf, true));
+
+	memory_Write(0x4123, 0xFF);
+	memory_Write(0x0470, 0x08 | 0x02);
+	memory_Write(0x4123, 0x00);
+
+	assert(prosystem_Load(save_buf, true));
+	assert((cartridge_xm_ctrl & 0x07) == 5);
+	assert(memory_Read(0x4123) == 0xA5);
+	memory_Write(0x0470, 0x08 | 0x02);
+	assert(memory_Read(0x4123) == 0x5A);
+
+	free(save_buf);
+	prosystem_Close(false);
+	free(img);
+	printf("PASS: test_xm_banked_ram_and_savestate\n");
+}
+
+static void test_input_and_osd_helpers(void)
+{
+	uint8_t in[17];
+	struct host_pad_input pi;
+
+	memset(in, 0, sizeof(in));
+	memset(&pi, 0, sizeof(pi));
+	pi.axis_mask = 0x0F;
+	pi.axes[2].minimum = 0; pi.axes[2].maximum = 255; pi.axes[2].value = 240; /* Right stick Right */
+	pi.axes[3].minimum = 0; pi.axes[3].maximum = 255; pi.axes[3].value = 10;  /* Right stick Up */
+
+	/* Normal P1: B=Btn1, A=Btn2, Dual-stick maps right stick to P2 */
+	bm7800_input_map_pad(HOST_PAD_LEFT | HOST_PAD_B, &pi, 0, 0, 1, in);
+	assert(in[1] == 1); /* P1 Left */
+	assert(in[4] == 1); /* P1 Btn1 */
+	assert(in[5] == 0); /* P1 Btn2 */
+	assert(in[6] == 1); /* P2 Right via dual-stick */
+	assert(in[9] == 1); /* P2 Up via dual-stick */
+
+	/* Swapped buttons: B -> Btn2 */
+	memset(in, 0, sizeof(in));
+	bm7800_input_map_pad(HOST_PAD_B, NULL, 0, 1, 0, in);
+	assert(in[4] == 0);
+	assert(in[5] == 1);
+
+	/* ROM extension filter */
+	assert(bm7800_is_rom_filename("Galaga.a78"));
+	assert(bm7800_is_rom_filename("COMMANDO.BIN"));
+	assert(bm7800_is_rom_filename("RikkiVikki.cdf"));
+	assert(!bm7800_is_rom_filename("README.txt"));
+	assert(!bm7800_is_rom_filename("7800 BIOS (U).rom"));
+
+	printf("PASS: test_input_and_osd_helpers\n");
+}
+
+int main(void)
+{
+	test_a78_supergame_256k_and_pokey800();
+	test_bankset_split_rom();
+	test_xm_banked_ram_and_savestate();
+	test_input_and_osd_helpers();
+	printf("All BM7800 host tests passed.\n");
+	return 0;
+}

@@ -1,0 +1,81 @@
+name: Build BM7800 (Pi 4 & Pi 5)
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run PC unit tests
+        run: |
+          chmod +x tools/hostsim/run_tests.sh tools/pi4kms/run_tests.sh tools/pi4scaler/run_tests.sh
+          tools/hostsim/run_tests.sh
+          tools/pi4kms/run_tests.sh
+          tools/pi4scaler/run_tests.sh
+
+  build:
+    needs: tests
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [pi4, pi5]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential texinfo wget curl xz-utils
+
+      - name: Cache Arm GNU Toolchain (aarch64-none-elf)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bm7800/toolchains
+          key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
+
+      - name: Ensure scripts are executable
+        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh check_release_files.sh get_gnu_toolchain.sh tools/version.sh
+
+      - name: Build ${{ matrix.board }}
+        run: ./build_sdcard.sh ${{ matrix.board }} --skip-tests
+
+      - name: Upload ${{ matrix.board }} SD card files
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdcard-${{ matrix.board }}
+          path: build/sdcard/
+          if-no-files-found: error
+          retention-days: 1
+
+  sdcard:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Merge Pi 4 and Pi 5 SD card files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sdcard-*
+          path: build/sdcard
+          merge-multiple: true
+
+      - name: Verify complete SD card package
+        run: |
+          chmod +x check_release_files.sh tools/version.sh
+          ./check_release_files.sh --release build/sdcard
+
+      - name: Upload combined BM7800 SD card image
+        uses: actions/upload-artifact@v4
+        with:
+          name: bm7800-sdcard-pi4-pi5
+          path: build/sdcard/
+          if-no-files-found: error

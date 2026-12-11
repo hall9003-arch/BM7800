@@ -1,0 +1,122 @@
+#!/bin/bash
+#
+# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs) and BM7800
+# for Raspberry Pi 4 or Raspberry Pi 5 (64-bit).
+#
+#   ./make_all.sh [pi4|pi5] [--skip-patches]
+#
+#   pi4 (default)  kernel8-rpi4.img + armstub8-rpi4.bin (Pi 4 B, Pi 400)
+#   pi5            kernel_2712.img (Pi 5, Pi 500, Pi 500+)
+#
+
+set -e
+
+SRC_DIR=$(cd "$(dirname "$0")" && pwd)
+CIRCLE_STDLIB=$SRC_DIR/third_party/circle-stdlib
+CIRCLE_HOME=$CIRCLE_STDLIB/libs/circle
+
+BOARD=""
+SKIP_PATCHES=0
+
+for arg in "$@"
+do
+    case "$arg" in
+        pi4|pi5) BOARD=$arg ;;
+        --skip-patches) SKIP_PATCHES=1 ;;
+        *) echo "Usage: $0 [pi4|pi5] [--skip-patches]" >&2; exit 1 ;;
+    esac
+done
+BOARD=${BOARD:-pi4}
+RASPI=${BOARD#pi}
+
+case "$RASPI" in
+    4) KERNEL=kernel8-rpi4.img ;;
+    5) KERNEL=kernel_2712.img ;;
+esac
+
+if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
+then
+    echo "Must be run from the BM7800 root directory." >&2
+    exit 1
+fi
+
+for tool in make patch makeinfo git
+do
+    if ! command -v $tool >/dev/null 2>&1
+    then
+        echo "Missing $tool. On Debian/Ubuntu: sudo apt-get install build-essential texinfo git" >&2
+        exit 1
+    fi
+done
+
+BUILT_FOR=$(sed -n 's/^RASPPI = //p' "$CIRCLE_HOME/Config.mk" 2>/dev/null || true)
+if [ -n "$BUILT_FOR" ] && [ "$BUILT_FOR" != "$RASPI" ]
+then
+    echo "circle-stdlib is built for Pi $BUILT_FOR. Run ./clean_all.sh first." >&2
+    exit 1
+fi
+
+source "$SRC_DIR/get_gnu_toolchain.sh"
+
+# Fetch circle-stdlib v21 (Circle Step51.1.1) either via git submodule or direct clone.
+if [ ! -f "$CIRCLE_HOME/Rules.mk" ]
+then
+    echo "Fetching circle-stdlib (v21)..."
+    if [ -d "$SRC_DIR/.git" ] && git -C "$SRC_DIR" submodule status third_party/circle-stdlib >/dev/null 2>&1
+    then
+        git -C "$SRC_DIR" submodule update --init third_party/circle-stdlib
+    elif [ ! -f "$CIRCLE_STDLIB/configure" ]
+    then
+        rm -rf "$CIRCLE_STDLIB"
+        git clone --branch v21 --depth 1 https://github.com/smuehlst/circle-stdlib "$CIRCLE_STDLIB"
+    fi
+    git -C "$CIRCLE_STDLIB" submodule update --init --depth 1 libs/circle libs/circle-newlib
+fi
+
+echo "=============================================================="
+echo "APPLY PATCHES"
+echo "=============================================================="
+if [ "$SKIP_PATCHES" = "1" ]
+then
+    echo "Skipping patches"
+else
+    cd "$CIRCLE_HOME"
+    git reset -q --hard HEAD
+    git clean -q -fd
+    for p in "$SRC_DIR"/src/patches/circle_*.diff
+    do
+        echo "  $(basename "$p")"
+        patch -s -p1 < "$p"
+    done
+fi
+
+echo "=============================================================="
+echo "BUILD CIRCLE-STDLIB for Raspberry Pi $RASPI (64-bit)"
+echo "=============================================================="
+cd "$CIRCLE_STDLIB"
+find . -name config.cache -delete
+./configure --raspberrypi=$RASPI --kernel-max-size 16 -p aarch64-none-elf-
+make -C libs/circle clean >/dev/null 2>&1 || true
+make -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD ADDONS (fatfs)"
+echo "=============================================================="
+make -C "$CIRCLE_HOME/addon/fatfs" -j"$(nproc)"
+
+if [ "$RASPI" = "4" ]
+then
+    echo "=============================================================="
+    echo "BUILD ARMSTUB64 (Pi 4)"
+    echo "=============================================================="
+    make -C "$CIRCLE_HOME/boot" armstub64
+fi
+
+echo "=============================================================="
+echo "BUILD KERNEL ($KERNEL)"
+echo "=============================================================="
+cd "$SRC_DIR"
+make clean >/dev/null
+make -j"$(nproc)"
+echo
+echo "Built $KERNEL for $BOARD"

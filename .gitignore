@@ -1,0 +1,10 @@
+build/
+*.o
+*.d
+*.a
+*.img
+*.elf
+*.lst
+*.map
+third_party/circle-stdlib/
+!third_party/circle-stdlib/.gitkeep

@@ -1,0 +1,51 @@
+#
+# BM7800 - bare metal Atari 7800 emulator for Raspberry Pi 4 and 5 (64-bit)
+#
+# Raspberry Pi firmware settings. Emulator options are in cmdline.txt
+# (and overridden by bm7800.cfg when saved from the OSD menu).
+#
+
+# Pi 4 B and Pi 400 (64-bit kernel at 0x80000 with Circle's ARM stub)
+[pi4]
+arm_64bit=1
+kernel_address=0x80000
+kernel=kernel8-rpi4.img
+armstub=armstub8-rpi4.bin
+
+# Pi 5, Pi 500 and Pi 500+ (64-bit kernel; firmware lives in EEPROM)
+[pi5]
+arm_64bit=1
+kernel_address=0x80000
+kernel=kernel_2712.img
+framebuffer_depth=32
+framebuffer_ignore_alpha=1
+
+[all]
+
+# Default video mode for Pi 4 firmware: 1280x720 @ 60 Hz (NTSC).
+# BM7800's KMS display driver automatically switches exact refresh rates
+# (59.92 Hz NTSC / 49.86 Hz PAL) to match each Atari 7800 cartridge.
+# On Pi 5, resolution is chosen in the OSD menu (resolution=auto|1920x1080|1280x720).
+disable_overscan=1
+hdmi_group=1
+hdmi_mode=4
+
+[pi4]
+hdmi_group:1=1
+hdmi_mode:1=4
+[all]
+
+# Other useful Pi 4 HDMI modes (hdmi_group=1):
+#   hdmi_mode=4   720p  60 Hz (NTSC)    hdmi_mode=19  720p  50 Hz (PAL)
+#   hdmi_mode=16  1080p 60 Hz (NTSC)    hdmi_mode=31  1080p 50 Hz (PAL)
+# For CRT shader + curvature, 1080p (hdmi_mode=16) gives the sharpest scanlines.
+
+# Uncomment if you get no picture
+#hdmi_safe=1
+
+# Uncomment to force HDMI audio on DVI-compatible monitors
+#hdmi_drive=2
+
+gpu_mem=64
+disable_splash=1
+boot_delay=0
