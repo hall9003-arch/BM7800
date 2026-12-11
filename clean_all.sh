@@ -50,6 +50,10 @@ then
             (cd "$lib" && git reset -q --hard && git clean -q -fdx)
         fi
     done
+    if [ -e "libs/circle/addon/wlan/hostap/.git" ]
+    then
+        (cd libs/circle/addon/wlan/hostap && git reset -q --hard && git clean -q -fdx)
+    fi
 fi
 
 echo "Clean."

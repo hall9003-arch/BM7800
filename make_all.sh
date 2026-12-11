@@ -71,6 +71,7 @@ then
         git clone --branch v21 --depth 1 https://github.com/smuehlst/circle-stdlib "$CIRCLE_STDLIB"
     fi
     git -C "$CIRCLE_STDLIB" submodule update --init --depth 1 libs/circle libs/circle-newlib
+    git -C "$CIRCLE_HOME" submodule update --init --depth 1 addon/wlan/hostap
 fi
 
 echo "=============================================================="
