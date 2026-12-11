@@ -11,6 +11,7 @@
 #include "bm7800.h"
 #include "input.h"
 #include "osd.h"
+#include "bootmenu/bootmenu_config.h"
 
 #include "Cartridge.h"
 #include "Memory.h"
@@ -214,12 +215,50 @@ static void test_input_and_osd_helpers(void)
 	printf("PASS: test_input_and_osd_helpers\n");
 }
 
+static void test_bootmenu_config_and_tryboot(void)
+{
+	struct bm_bootmenu_settings s;
+	char cfg[256];
+	char tb[768];
+
+	bm_bootmenu_defaults(&s);
+	assert(s.last_target == BM_TARGET_BM7800);
+	assert(s.timeout_seconds == 0);
+
+	bm_bootmenu_parse_cfg("# comment\nlast=bma800xl\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_BMA800XL);
+	assert(s.timeout_seconds == 5);
+
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bma800xl") != NULL);
+	assert(strstr(cfg, "timeout=5") != NULL);
+
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4), "bm7800-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 5), "bm7800-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 4), "bma800xl-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 5), "bma800xl-rpi5.img") == 0);
+
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bm7800-rpi4.img") != NULL);
+	assert(strstr(tb, "kernel=bm7800-rpi5.img") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bm7800.txt") != NULL);
+	assert(strstr(tb, "include config-common.txt") != NULL);
+
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMA800XL, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bma800xl-rpi4.img") != NULL);
+	assert(strstr(tb, "kernel=bma800xl-rpi5.img") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bma800xl.txt") != NULL);
+
+	printf("PASS: test_bootmenu_config_and_tryboot\n");
+}
+
 int main(void)
 {
 	test_a78_supergame_256k_and_pokey800();
 	test_bankset_split_rom();
 	test_xm_banked_ram_and_savestate();
 	test_input_and_osd_helpers();
+	test_bootmenu_config_and_tryboot();
 	printf("All BM7800 host tests passed.\n");
 	return 0;
 }

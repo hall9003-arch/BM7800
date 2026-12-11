@@ -42,9 +42,9 @@ jobs:
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
       - name: Ensure scripts are executable
-        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh check_release_files.sh get_gnu_toolchain.sh tools/version.sh
+        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh tools/version.sh
 
-      - name: Build ${{ matrix.board }}
+      - name: Build ${{ matrix.board }} (BM7800 + Boot Menu)
         run: ./build_sdcard.sh ${{ matrix.board }} --skip-tests
 
       - name: Upload ${{ matrix.board }} SD card files
@@ -55,27 +55,52 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Upload ${{ matrix.board }} Boot Menu kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootmenu-${{ matrix.board }}
+          path: build/bootmenu/
+          if-no-files-found: error
+          retention-days: 1
+
   sdcard:
     needs: build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Merge Pi 4 and Pi 5 SD card files
+      - name: Merge Pi 4 and Pi 5 BM7800 SD card files
         uses: actions/download-artifact@v4
         with:
           pattern: sdcard-*
           path: build/sdcard
           merge-multiple: true
 
-      - name: Verify complete SD card package
+      - name: Download Pi 4 and Pi 5 Boot Menu kernels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bootmenu-*
+          path: build/bootmenu
+          merge-multiple: true
+
+      - name: Verify standalone BM7800 SD card package
         run: |
-          chmod +x check_release_files.sh tools/version.sh
+          chmod +x check_release_files.sh build_multiboot_sdcard.sh tools/version.sh
           ./check_release_files.sh --release build/sdcard
 
-      - name: Upload combined BM7800 SD card image
+      - name: Upload standalone BM7800 SD card image
         uses: actions/upload-artifact@v4
         with:
           name: bm7800-sdcard-pi4-pi5
           path: build/sdcard/
+          if-no-files-found: error
+
+      - name: Assemble combined BM7800 + BMA800XL multi-boot SD card
+        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --out build/sdcard-multiboot
+
+      - name: Upload combined BM7800 + BMA800XL multi-boot SD card image
+        uses: actions/upload-artifact@v4
+        with:
+          name: bm-atari-multiboot-pi4-pi5
+          path: build/sdcard-multiboot/
           if-no-files-found: error

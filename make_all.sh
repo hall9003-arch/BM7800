@@ -30,8 +30,8 @@ BOARD=${BOARD:-pi4}
 RASPI=${BOARD#pi}
 
 case "$RASPI" in
-    4) KERNEL=kernel8-rpi4.img ;;
-    5) KERNEL=kernel_2712.img ;;
+    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4 ;;
+    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -119,5 +119,11 @@ echo "=============================================================="
 cd "$SRC_DIR"
 make clean >/dev/null
 make -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD BOOT MENU (${BOOTMENU}.img)"
+echo "=============================================================="
+make -f Makefile.bootmenu TARGET="$BOOTMENU" clean >/dev/null
+make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
 echo
-echo "Built $KERNEL for $BOARD"
+echo "Built $KERNEL and ${BOOTMENU}.img for $BOARD"

@@ -32,7 +32,8 @@ CORE_SRCS := \
 TEST_SRCS := \
 	bm7800_test.c \
 	$(ROOT)/src/port/input.c \
-	$(ROOT)/src/port/osd.c
+	$(ROOT)/src/port/osd.c \
+	$(ROOT)/src/bootmenu/bootmenu_config.c
 
 all: bm7800_test
 

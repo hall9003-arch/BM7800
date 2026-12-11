@@ -1,0 +1,56 @@
+#
+# Makefile.bootmenu - builds the bare-metal BM-Atari Boot Menu kernel
+# (bootmenu-rpi4.img for Pi 4, bootmenu-rpi5.img for Pi 5).
+#
+# Run after circle-stdlib has been built by ./make_all.sh:
+#   make -f Makefile.bootmenu TARGET=bootmenu-rpi4
+#   make -f Makefile.bootmenu TARGET=bootmenu-rpi5
+#
+
+ROOT := $(CURDIR)
+
+ifeq ($(wildcard third_party/circle-stdlib/Config.mk),)
+$(error circle-stdlib is not configured. Run ./make_all.sh pi4 or ./make_all.sh pi5 first)
+endif
+
+include third_party/circle-stdlib/Config.mk
+include $(CIRCLEHOME)/Config.mk
+
+ifeq ($(filter 4 5,$(RASPPI)),)
+$(error BM-Atari Boot Menu supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
+endif
+
+BM7800_VERSION ?= $(shell sh tools/version.sh --semver)
+BM7800_GIT ?= $(shell sh tools/version.sh --git)
+
+OBJS = src/bootmenu/main.o src/bootmenu/bootmenu.o src/bootmenu/bootmenu_config.o \
+       src/options.o src/gamepad_profiles.o
+
+ifeq ($(RASPPI),5)
+OBJS += src/pi45/board.o src/pi45/fan.o
+endif
+
+include $(CIRCLEHOME)/Rules.mk
+
+INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
+
+VERSION_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
+                  -DBM7800_GIT=\"$(BM7800_GIT)\"
+CFLAGS += $(VERSION_DEFINES)
+CPPFLAGS += $(VERSION_DEFINES)
+
+LIBS := $(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \
+	$(CIRCLEHOME)/addon/SDCard/libsdcard.a \
+	$(CIRCLEHOME)/lib/usb/libusb.a \
+	$(CIRCLEHOME)/lib/input/libinput.a \
+	$(CIRCLEHOME)/addon/fatfs/libfatfs.a \
+	$(CIRCLEHOME)/lib/fs/libfs.a \
+	$(CIRCLEHOME)/lib/sched/libsched.a \
+	$(CIRCLEHOME)/lib/libcircle.a
+
+EXTRACLEAN += $(OBJS) src/bootmenu/*.o src/bootmenu/*.d \
+              bootmenu-rpi4.* bootmenu-rpi5.*
+
+-include $(DEPS)

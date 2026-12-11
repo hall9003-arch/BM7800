@@ -51,6 +51,17 @@ Copy the contents of `build/sdcard/` (produced by `./build_sdcard.sh` or downloa
 
 ---
 
+## Multi-Boot SD Card (BM7800 + BMA800XL)
+
+You can also combine **BM7800** (Atari 7800) and **[BMA800XL](https://github.com/aminch/bma800xl)** (Atari 400/800/XL/XE/5200) onto a single FAT32 SD card with an instant-boot graphical **BM-Atari Boot Menu**:
+
+- Normal power-on boots `bootmenu-rpi4.img` (Pi 4) or `bootmenu-rpi5.img` (Pi 5).
+- Choose **Atari 7800 (BM7800)** or **Atari 800XL (BMA800XL)** via keyboard, USB gamepad, or GPIO Port 1 joystick (with an optional auto-boot countdown saved in `bootmenu.cfg`).
+- Uses Raspberry Pi 4 & 5 native one-shot **`tryboot`** (`0x00038064` + `tryboot.txt`) for a 100% clean bare-metal reset into the selected emulator. Selecting **Reboot Pi** in either emulator automatically returns to the Boot Menu.
+- Build locally with `./build_multiboot_sdcard.sh`, or download the **`bm-atari-multiboot-pi4-pi5`** artifact from GitHub Actions.
+
+---
+
 ## Quick Build (Linux / WSL2 / GitHub Actions)
 
 See [docs/BUILDING.md](docs/BUILDING.md) for full details.

@@ -1,0 +1,24 @@
+#
+# BM-Atari Multi-Boot SD Card (BM7800 + BMA800XL) for Raspberry Pi 4 & 5
+#
+# Normal power-on (and selecting "Reboot" inside either emulator) loads the
+# BM-Atari Boot Menu below. Selecting an emulator writes a one-shot
+# tryboot.txt and triggers a clean hardware reboot into that emulator.
+#
+
+[pi4]
+arm_64bit=1
+kernel_address=0x80000
+kernel=bootmenu-rpi4.img
+armstub=armstub8-rpi4.bin
+
+[pi5]
+arm_64bit=1
+kernel_address=0x80000
+kernel=bootmenu-rpi5.img
+framebuffer_depth=32
+framebuffer_ignore_alpha=1
+
+[all]
+cmdline=cmdline.txt
+include config-common.txt

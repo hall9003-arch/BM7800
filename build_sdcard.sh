@@ -87,8 +87,8 @@ then
     "$SRC_DIR/tools/pi4scaler/run_tests.sh"
 fi
 
-rm -rf "$STAGING_DIR"
-mkdir -p "$STAGING_DIR"
+rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu"
+mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu"
 
 # Raspberry Pi 4 & 5 firmware, DTBs, overlays, configs, licenses
 cp -r "$SRC_DIR"/sdcard/firmware/* "$STAGING_DIR/"
@@ -117,6 +117,7 @@ do
     then
         source "$SRC_DIR/get_gnu_toolchain.sh"
         make -j"$(nproc)"
+        make -f Makefile.bootmenu TARGET="bootmenu-r${board}" -j"$(nproc)"
     else
         ./clean_all.sh --keep-sdcard
         ./make_all.sh "$board"
@@ -128,6 +129,10 @@ do
         exit 1
     fi
     cp "$SRC_DIR/$kernel" "$STAGING_DIR/"
+    if [ -f "$SRC_DIR/bootmenu-r${board}.img" ]
+    then
+        cp "$SRC_DIR/bootmenu-r${board}.img" "$BUILD_DIR/bootmenu/"
+    fi
     if [ "$board" = "pi4" ]
     then
         cp "$SRC_DIR/third_party/circle-stdlib/libs/circle/boot/armstub8-rpi4.bin" "$STAGING_DIR/"
