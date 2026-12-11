@@ -97,6 +97,8 @@ private:
     NavOk,
     NavBoot7800,
     NavBoot800XL,
+    NavBootC64,
+    NavBootColeco,
     NavPowerOff
   };
   void UpdateUSB(void);
@@ -141,7 +143,7 @@ private:
 
   struct bm_bootmenu_settings m_Settings;
   bool m_bTargetReady[BM_TARGET_COUNT];
-  int m_nSelected; // 0=BM7800, 1=BMA800XL, 2=AutoBoot timer, 3=Shut Down
+  int m_nSelected; // 0..3 = systems, 4 = AutoBoot timer, 5 = Shut Down
   volatile bool m_bPowerOffRequested;
 
   // USB keyboards

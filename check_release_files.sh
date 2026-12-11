@@ -46,9 +46,10 @@ REQUIRED_FILES=(
     "licenses/newlib.txt"
     "licenses/libgloss.txt"
     "licenses/GCC-Runtime.txt"
-    "roms/README.txt"
-    "states/README.txt"
-    "bios/README.txt"
+    "licenses/Gearcoleco.txt"
+    "atari7800/roms/README.txt"
+    "atari7800/states/README.txt"
+    "atari7800/bios/README.txt"
 )
 
 RELEASE=0

@@ -28,11 +28,14 @@ then
 fi
 if [ "$KEEP_SDCARD" -eq 1 ]
 then
-    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu -exec rm -rf {} + 2>/dev/null
+    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu ! -name coleco-kernels -exec rm -rf {} + 2>/dev/null
 else
     rm -rf build
 fi
-rm -f kernel*.img kernel*.elf kernel*.lst kernel*.map bootmenu-*.img bootmenu-*.elf bootmenu-*.lst bootmenu-*.map
+rm -f kernel*.img kernel*.elf kernel*.lst kernel*.map \
+      bootmenu-*.img bootmenu-*.elf bootmenu-*.lst bootmenu-*.map \
+      bmcoleco-*.img bmcoleco-*.elf bmcoleco-*.lst bmcoleco-*.map \
+      src/coleco/*.o src/coleco/*.d
 
 if [ -d "$SRC_DIR/third_party/circle-stdlib/.git" ] || [ -f "$SRC_DIR/third_party/circle-stdlib/.git" ]
 then

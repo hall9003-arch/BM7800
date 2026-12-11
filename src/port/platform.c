@@ -491,20 +491,23 @@ static void build_cart_metadata(const char *path)
 static void load_optional_bios(void)
 {
 	static const char *const ntsc_bios[] = {
+		"/atari7800/bios/7800 BIOS (U).rom", "/atari7800/bios/7800_u.rom", "/atari7800/bios/7800.rom",
 		"/bios/7800 BIOS (U).rom", "/bios/7800_u.rom", "/bios/7800.rom"
 	};
 	static const char *const pal_bios[] = {
+		"/atari7800/bios/7800 BIOS (E).rom", "/atari7800/bios/7800_e.rom", "/atari7800/bios/7800.rom",
 		"/bios/7800 BIOS (E).rom", "/bios/7800_e.rom", "/bios/7800.rom"
 	};
 	const char *const *list = region_IsPAL() ? pal_bios : ntsc_bios;
-	int i;
+	size_t count = sizeof(ntsc_bios) / sizeof(ntsc_bios[0]);
+	size_t i;
 
 	bios_enabled = false;
 	bios_Release();
 	if (!bm_cfg.use_bios)
 		return;
 
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < count; i++) {
 		if (bios_Load(list[i])) {
 			char msg[96];
 			bios_enabled = true;
@@ -618,6 +621,11 @@ void bm7800_pulse_console(int index)
 
 static void state_path(int slot, char *out, size_t size)
 {
+	snprintf(out, size, "/atari7800/states/%s.s%d", cart_state_base, slot % 10);
+}
+
+static void legacy_state_path(int slot, char *out, size_t size)
+{
 	snprintf(out, size, "/states/%s.s%d", cart_state_base, slot % 10);
 }
 
@@ -630,7 +638,8 @@ int bm7800_save_state(int slot)
 
 	if (!cart_loaded)
 		return 0;
-	mkdir("/states", 0755);
+	mkdir("/atari7800", 0755);
+	mkdir("/atari7800/states", 0755);
 	state_path(slot, path, sizeof(path));
 
 	sz = prosystem_SaveSize(true);
@@ -673,6 +682,10 @@ int bm7800_load_state(int slot)
 	state_path(slot, path, sizeof(path));
 
 	fp = fopen(path, "rb");
+	if (!fp) {
+		legacy_state_path(slot, path, sizeof(path));
+		fp = fopen(path, "rb");
+	}
 	if (!fp)
 		return 0;
 	expected = prosystem_SaveSize(true);

@@ -1,14 +1,17 @@
 #!/bin/bash
 #
-# build_multiboot_sdcard.sh - stages a combined BM7800 + BMA800XL multi-boot
-# FAT32 SD card image for Raspberry Pi 4 & Pi 5 in build/sdcard-multiboot/.
+# build_multiboot_sdcard.sh - stages a combined 4-system Retro Bare-Metal
+# multi-boot FAT32 SD card image for Raspberry Pi 4 & Pi 5 in
+# build/sdcard-multiboot/:
+#   1. Atari 7800 ProSystem   (BM7800)    -> /atari7800/{bios,roms,states}
+#   2. Atari 800XL / XE/5200  (BMA800XL)  -> /atari800/{ROM,disks,programs,carts,tapes,states}
+#   3. Commodore 64           (BMC64)     -> /C64/, /DRIVES/, /disks/C64/, /carts/C64/, /tapes/C64/, /prg/, /snapshots/C64/
+#   4. ColecoVision           (BMColeco)  -> /coleco/{bios,roms,states}
 #
 # Usage:
 #   ./build_multiboot_sdcard.sh [--from-staged DIR] [--bootmenu-dir DIR] \
-#                               [--bma800xl-zip FILE] [--out DIR]
-#
-# When --from-staged is omitted, builds BM7800 + Boot Menu for Pi 4 and Pi 5
-# first via ./build_sdcard.sh.
+#                               [--coleco-dir DIR] [--bma800xl-zip FILE] \
+#                               [--bmc64-zip FILE] [--out DIR]
 #
 
 set -euo pipefail
@@ -16,17 +19,21 @@ set -euo pipefail
 SRC_DIR=$(cd "$(dirname "$0")" && pwd)
 STAGED_BM7800=""
 BOOTMENU_DIR="$SRC_DIR/build/bootmenu"
+COLECO_DIR="$SRC_DIR/build/coleco-kernels"
 BMA800XL_ZIP=""
+BMC64_ZIP=""
 OUT_DIR="$SRC_DIR/build/sdcard-multiboot"
 
 while [ "$#" -gt 0 ]
 do
     case "$1" in
-        --from-staged) STAGED_BM7800="$2"; shift 2 ;;
+        --from-staged)  STAGED_BM7800="$2"; shift 2 ;;
         --bootmenu-dir) BOOTMENU_DIR="$2"; shift 2 ;;
+        --coleco-dir)   COLECO_DIR="$2"; shift 2 ;;
         --bma800xl-zip) BMA800XL_ZIP="$2"; shift 2 ;;
-        --out) OUT_DIR="$2"; shift 2 ;;
-        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--bma800xl-zip FILE] [--out DIR]" >&2; exit 1 ;;
+        --bmc64-zip)    BMC64_ZIP="$2"; shift 2 ;;
+        --out)          OUT_DIR="$2"; shift 2 ;;
+        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--coleco-dir DIR] [--bma800xl-zip FILE] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
     esac
 done
 
@@ -38,39 +45,71 @@ then
     STAGED_BM7800="$SRC_DIR/build/sdcard"
 fi
 
-# Fetch official aminch/bma800xl release zip if not provided.
+fetch_latest_zip() {
+    local repo="$1"
+    local cache_sub="$2"
+    local pattern="$3"
+    local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/bm7800/$cache_sub"
+    mkdir -p "$cache_dir"
+    local release_json zip_url zip_name zip_path
+    release_json=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest")
+    zip_url=$(printf '%s' "$release_json" | python3 -c "
+import sys, json, fnmatch
+r = json.load(sys.stdin)
+pat = sys.argv[1]
+for a in r['assets']:
+    if fnmatch.fnmatch(a['name'], pat):
+        print(a['browser_download_url'])
+        sys.exit(0)
+sys.exit(1)
+" "$pattern")
+    zip_name=$(basename "$zip_url")
+    zip_path="$cache_dir/$zip_name"
+    if [ ! -s "$zip_path" ]
+    then
+        echo "Downloading $zip_name from $repo..." >&2
+        curl -fsSL --retry 3 -o "$zip_path" "$zip_url"
+    else
+        echo "Using cached $zip_name" >&2
+    fi
+    printf '%s\n' "$zip_path"
+}
+
 if [ -z "$BMA800XL_ZIP" ]
 then
-    CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/bm7800/bma800xl"
-    mkdir -p "$CACHE_DIR"
-    RELEASE_JSON=$(curl -fsSL https://api.github.com/repos/aminch/bma800xl/releases/latest)
-    ZIP_URL=$(printf '%s' "$RELEASE_JSON" | python3 -c "import sys,json; r=json.load(sys.stdin); print(next(a['browser_download_url'] for a in r['assets'] if a['name'].endswith('.zip')))")
-    ZIP_NAME=$(basename "$ZIP_URL")
-    BMA800XL_ZIP="$CACHE_DIR/$ZIP_NAME"
-    if [ ! -s "$BMA800XL_ZIP" ]
-    then
-        echo "Downloading $ZIP_NAME from aminch/bma800xl..."
-        curl -fsSL --retry 3 -o "$BMA800XL_ZIP" "$ZIP_URL"
-    else
-        echo "Using cached $ZIP_NAME"
-    fi
+    BMA800XL_ZIP=$(fetch_latest_zip "aminch/bma800xl" "bma800xl" "*.zip")
 fi
 
-TMP_A800=$(mktemp -d)
-trap 'rm -rf "$TMP_A800"' EXIT
+if [ -z "$BMC64_ZIP" ]
+then
+    BMC64_ZIP=$(fetch_latest_zip "randyrossi/bmc64" "bmc64" "bmc64-*.files.zip")
+fi
+
+TMP_WORK=$(mktemp -d)
+trap 'rm -rf "$TMP_WORK"' EXIT
+TMP_A800="$TMP_WORK/bma800xl"
+TMP_C64="$TMP_WORK/bmc64"
+mkdir -p "$TMP_A800" "$TMP_C64"
 
 echo "Extracting $(basename "$BMA800XL_ZIP")..."
 python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$BMA800XL_ZIP" "$TMP_A800"
 
-# Handle zip with either root files directly or a single top-level directory.
+echo "Extracting $(basename "$BMC64_ZIP")..."
+python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$BMC64_ZIP" "$TMP_C64"
+
+# Locate archive roots (handle either flat zip or single top-level folder).
 A800_ROOT="$TMP_A800"
 if [ ! -f "$A800_ROOT/kernel8-rpi4.img" ]
 then
     FOUND=$(find "$TMP_A800" -maxdepth 2 -name "kernel8-rpi4.img" -print -quit)
-    if [ -n "$FOUND" ]
-    then
-        A800_ROOT=$(dirname "$FOUND")
-    fi
+    [ -n "$FOUND" ] && A800_ROOT=$(dirname "$FOUND")
+fi
+
+C64_ROOT="$TMP_C64"
+if [ ! -f "$C64_ROOT/kernel8.img" ]
+then
+    FOUND=$(find "$TMP_C64" -maxdepth 2 -name "kernel8.img" -print -quit)
+    [ -n "$FOUND" ] && C64_ROOT=$(dirname "$FOUND")
 fi
 
 if [ ! -s "$A800_ROOT/kernel8-rpi4.img" ] || [ ! -s "$A800_ROOT/kernel_2712.img" ]
@@ -79,38 +118,106 @@ then
     exit 1
 fi
 
-rm -rf "$OUT_DIR"
-mkdir -p "$OUT_DIR"
+if [ ! -s "$C64_ROOT/kernel8.img" ] || [ ! -s "$C64_ROOT/kernel_2712.img" ]
+then
+    echo "BMC64 release archive is missing Pi 4 (kernel8.img) or Pi 5 (kernel_2712.img) kernels." >&2
+    exit 1
+fi
 
-# 1. Start with BMA800XL's Pi 4 & Pi 5 assets (Wi-Fi firmware, DTBs, folders, licenses).
-for item in firmware disks programs carts tapes ROM states licenses wpa_supplicant.conf.example
-do
-    if [ -e "$A800_ROOT/$item" ]
-    then
-        cp -r "$A800_ROOT/$item" "$OUT_DIR/"
-    fi
-done
-cp "$A800_ROOT/kernel8-rpi4.img" "$OUT_DIR/bma800xl-rpi4.img"
-cp "$A800_ROOT/kernel_2712.img"  "$OUT_DIR/bma800xl-rpi5.img"
-
-# 2. Layer BM7800 firmware, kernels, folders, and licenses.
-cp -r "$SRC_DIR"/sdcard/firmware/* "$OUT_DIR/"
-cp "$STAGED_BM7800/kernel8-rpi4.img" "$OUT_DIR/bm7800-rpi4.img"
-cp "$STAGED_BM7800/kernel_2712.img"  "$OUT_DIR/bm7800-rpi5.img"
-cp "$STAGED_BM7800/armstub8-rpi4.bin" "$OUT_DIR/armstub8-rpi4.bin"
-mkdir -p "$OUT_DIR/roms" "$OUT_DIR/bios" "$OUT_DIR/states" "$OUT_DIR/licenses"
-cp "$STAGED_BM7800/roms/README.txt"   "$OUT_DIR/roms/README.txt"
-cp "$STAGED_BM7800/bios/README.txt"   "$OUT_DIR/bios/README.txt"
-cp "$STAGED_BM7800/states/README.txt" "$OUT_DIR/states/README-BM7800.txt"
-cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
-cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
-
-# 3. Install BM-Atari Boot Menu kernels and multiboot configs.
 if [ ! -s "$BOOTMENU_DIR/bootmenu-rpi4.img" ] || [ ! -s "$BOOTMENU_DIR/bootmenu-rpi5.img" ]
 then
     echo "Missing bootmenu-rpi4.img or bootmenu-rpi5.img in $BOOTMENU_DIR" >&2
     exit 1
 fi
+
+if [ ! -s "$COLECO_DIR/bmcoleco-rpi4.img" ] || [ ! -s "$COLECO_DIR/bmcoleco-rpi5.img" ]
+then
+    echo "Missing bmcoleco-rpi4.img or bmcoleco-rpi5.img in $COLECO_DIR" >&2
+    exit 1
+fi
+
+rm -rf "$OUT_DIR"
+mkdir -p "$OUT_DIR" "$OUT_DIR/firmware" "$OUT_DIR/licenses"
+
+# 1. Raspberry Pi 4 & 5 shared firmware, DTBs, overlays, and armstub.
+cp -r "$SRC_DIR"/sdcard/firmware/* "$OUT_DIR/"
+cp "$STAGED_BM7800/armstub8-rpi4.bin" "$OUT_DIR/armstub8-rpi4.bin"
+if [ -d "$A800_ROOT/firmware" ]
+then
+    cp -r "$A800_ROOT"/firmware/* "$OUT_DIR/firmware/"
+fi
+if [ -d "$C64_ROOT/firmware" ]
+then
+    cp -rn "$C64_ROOT"/firmware/* "$OUT_DIR/firmware/" 2>/dev/null || cp -r "$C64_ROOT"/firmware/* "$OUT_DIR/firmware/"
+fi
+[ -f "$A800_ROOT/wpa_supplicant.conf.example" ] && cp "$A800_ROOT/wpa_supplicant.conf.example" "$OUT_DIR/"
+
+# 2. System 1: Atari 7800 (BM7800) -> /atari7800/{bios,roms,states}
+cp "$STAGED_BM7800/kernel8-rpi4.img" "$OUT_DIR/bm7800-rpi4.img"
+cp "$STAGED_BM7800/kernel_2712.img"  "$OUT_DIR/bm7800-rpi5.img"
+mkdir -p "$OUT_DIR/atari7800/bios" "$OUT_DIR/atari7800/roms" "$OUT_DIR/atari7800/states"
+cp "$STAGED_BM7800/atari7800/bios/README.txt"   "$OUT_DIR/atari7800/bios/README.txt"
+cp "$STAGED_BM7800/atari7800/roms/README.txt"   "$OUT_DIR/atari7800/roms/README.txt"
+cp "$STAGED_BM7800/atari7800/states/README.txt" "$OUT_DIR/atari7800/states/README.txt"
+
+# 3. System 2: Atari 800XL / XE / 5200 (BMA800XL) -> /atari800/{ROM,disks,programs,carts,tapes,states}
+#    (BMA800XL uses root=/atari800 in cmdline-bma800xl.txt)
+cp "$A800_ROOT/kernel8-rpi4.img" "$OUT_DIR/bma800xl-rpi4.img"
+cp "$A800_ROOT/kernel_2712.img"  "$OUT_DIR/bma800xl-rpi5.img"
+mkdir -p "$OUT_DIR/atari800"
+for item in ROM disks programs carts tapes states
+do
+    if [ -e "$A800_ROOT/$item" ]
+    then
+        cp -r "$A800_ROOT/$item" "$OUT_DIR/atari800/"
+    else
+        mkdir -p "$OUT_DIR/atari800/$item"
+    fi
+done
+
+# 4. System 3: Commodore 64 (BMC64) -> native BMC64 subdirectories
+#    (VICE/BMC64 expects system ROMs in /C64/ & /DRIVES/ and media in /disks/C64/, /carts/C64/, /tapes/C64/, /prg/, /snapshots/C64/)
+cp "$C64_ROOT/kernel8.img"     "$OUT_DIR/bmc64-rpi4.img"
+cp "$C64_ROOT/kernel_2712.img" "$OUT_DIR/bmc64-rpi5.img"
+[ -f "$C64_ROOT/machines.txt" ] && cp "$C64_ROOT/machines.txt" "$OUT_DIR/"
+for item in C64 DRIVES prg
+do
+    if [ -e "$C64_ROOT/$item" ]
+    then
+        cp -r "$C64_ROOT/$item" "$OUT_DIR/"
+    else
+        mkdir -p "$OUT_DIR/$item"
+    fi
+done
+for item in disks carts tapes snapshots
+do
+    mkdir -p "$OUT_DIR/$item/C64"
+    if [ -d "$C64_ROOT/$item/C64" ]
+    then
+        cp -r "$C64_ROOT/$item/C64/." "$OUT_DIR/$item/C64/"
+    fi
+done
+printf '%s\r\n' "Place Commodore 64 disk images here: .d64 .g64 .d71 .d81" > "$OUT_DIR/disks/C64/README.txt"
+printf '%s\r\n' "Place Commodore 64 cartridge images here: .crt .bin" > "$OUT_DIR/carts/C64/README.txt"
+printf '%s\r\n' "Place Commodore 64 tape images here: .tap .t64" > "$OUT_DIR/tapes/C64/README.txt"
+printf '%s\r\n' "Place Commodore 64 program files here: .prg .p00" > "$OUT_DIR/prg/README.txt"
+printf '%s\r\n' "BMC64 snapshots are stored here." > "$OUT_DIR/snapshots/C64/README.txt"
+
+# 5. System 4: ColecoVision (BMColeco / Gearcoleco) -> /coleco/{bios,roms,states}
+cp "$COLECO_DIR/bmcoleco-rpi4.img" "$OUT_DIR/bmcoleco-rpi4.img"
+cp "$COLECO_DIR/bmcoleco-rpi5.img" "$OUT_DIR/bmcoleco-rpi5.img"
+mkdir -p "$OUT_DIR/coleco/bios" "$OUT_DIR/coleco/roms" "$OUT_DIR/coleco/states"
+cp "$SRC_DIR/docs/COLECO_BIOS_README.txt" "$OUT_DIR/coleco/bios/README.txt"
+printf '%s\r\n' "Place ColecoVision cartridge images here: .col .cv .rom .bin .zip" > "$OUT_DIR/coleco/roms/README.txt"
+printf '%s\r\n' "BMColeco saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/coleco/states/README.txt"
+
+# 6. Merge licenses from all 4 projects.
+[ -d "$A800_ROOT/licenses" ] && cp -r "$A800_ROOT"/licenses/* "$OUT_DIR/licenses/"
+[ -d "$C64_ROOT/licenses" ]  && cp -r "$C64_ROOT"/licenses/*  "$OUT_DIR/licenses/"
+cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
+cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
+
+# 7. Install 4-system Boot Menu kernels and multiboot configs.
 cp "$BOOTMENU_DIR/bootmenu-rpi4.img" "$OUT_DIR/bootmenu-rpi4.img"
 cp "$BOOTMENU_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
 cp "$SRC_DIR/sdcard/multiboot/config.txt"           "$OUT_DIR/config.txt"
@@ -118,9 +225,11 @@ cp "$SRC_DIR/sdcard/multiboot/config-common.txt"    "$OUT_DIR/config-common.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline.txt"          "$OUT_DIR/cmdline.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"   "$OUT_DIR/cmdline-bm7800.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bma800xl.txt" "$OUT_DIR/cmdline-bma800xl.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"    "$OUT_DIR/cmdline-bmc64.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt" "$OUT_DIR/cmdline-bmcoleco.txt"
 cp "$SRC_DIR/docs/MULTIBOOT_README.txt"             "$OUT_DIR/README.txt"
 
-# 4. Verify every required multiboot file is present and non-empty.
+# 8. Verify every required multiboot file is present and non-empty.
 REQUIRED=(
     "bootmenu-rpi4.img"
     "bootmenu-rpi5.img"
@@ -128,6 +237,10 @@ REQUIRED=(
     "bm7800-rpi5.img"
     "bma800xl-rpi4.img"
     "bma800xl-rpi5.img"
+    "bmc64-rpi4.img"
+    "bmc64-rpi5.img"
+    "bmcoleco-rpi4.img"
+    "bmcoleco-rpi5.img"
     "armstub8-rpi4.bin"
     "start4.elf"
     "fixup4.dat"
@@ -142,19 +255,35 @@ REQUIRED=(
     "cmdline.txt"
     "cmdline-bm7800.txt"
     "cmdline-bma800xl.txt"
+    "cmdline-bmc64.txt"
+    "cmdline-bmcoleco.txt"
     "README.txt"
-    "roms/README.txt"
-    "bios/README.txt"
-    "disks/README.txt"
-    "carts/README.txt"
+    "atari7800/roms/README.txt"
+    "atari7800/bios/README.txt"
+    "atari7800/states/README.txt"
+    "atari800/disks/README.txt"
+    "atari800/carts/README.txt"
+    "C64/PUT_ROMS_HERE"
+    "disks/C64/README.txt"
+    "carts/C64/README.txt"
+    "tapes/C64/README.txt"
+    "prg/README.txt"
+    "coleco/roms/README.txt"
+    "coleco/bios/README.txt"
+    "coleco/states/README.txt"
+    "licenses/Gearcoleco.txt"
 )
 
 problems=0
 for f in "${REQUIRED[@]}"
 do
-    if [ ! -s "$OUT_DIR/$f" ]
+    if [ ! -e "$OUT_DIR/$f" ]
     then
-        echo "Missing or empty in multiboot SD card: $f" >&2
+        echo "Missing in multiboot SD card: $f" >&2
+        problems=1
+    elif [[ "$f" != *PUT_ROMS_HERE ]] && [ ! -s "$OUT_DIR/$f" ]
+    then
+        echo "Empty in multiboot SD card: $f" >&2
         problems=1
     fi
 done
@@ -163,4 +292,4 @@ then
     exit 1
 fi
 
-echo "Staged combined BM7800 + BMA800XL multi-boot SD card in $OUT_DIR"
+echo "Staged 4-system Retro Bare-Metal multi-boot SD card in $OUT_DIR"

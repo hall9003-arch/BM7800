@@ -1,6 +1,6 @@
 #
 # Shared Raspberry Pi 4 & 5 firmware video settings included by both
-# config.txt (Boot Menu) and tryboot.txt (BM7800 / BMA800XL).
+# config.txt (Boot Menu) and tryboot.txt (BM7800 / BMA800XL / BMC64 / BMColeco).
 #
 
 disable_overscan=1
@@ -15,8 +15,7 @@ hdmi_mode:1=4
 # Other useful Pi 4 HDMI modes (hdmi_group=1):
 #   hdmi_mode=4   720p  60 Hz (NTSC)    hdmi_mode=19  720p  50 Hz (PAL)
 #   hdmi_mode=16  1080p 60 Hz (NTSC)    hdmi_mode=31  1080p 50 Hz (PAL)
-# Both BM7800 and BMA800XL use bare-metal KMS to switch exact refresh rates
-# (59.92 Hz NTSC / 49.86 Hz PAL) automatically.
+# All 4 emulators use bare-metal KMS/VSync exact refresh rate matching on Pi 4 & 5.
 
 # Uncomment if you get no picture
 #hdmi_safe=1

@@ -4,9 +4,9 @@ BM7800 - Bare-Metal Atari 7800 Emulator for Raspberry Pi 4 & 5
 Quick Start
 -----------
 1. Copy all files from this folder to the root of a FAT32-formatted SD card.
-2. Place your Atari 7800 ROMs (.a78, .bin, or .cdf) inside the /roms folder
+2. Place your Atari 7800 ROMs (.a78, .bin, or .cdf) inside /atari7800/roms
    (or on a FAT32 USB flash drive).
-3. Optional: place NTSC/PAL Atari 7800 BIOS files inside /bios
+3. Optional: place NTSC/PAL Atari 7800 BIOS files inside /atari7800/bios
    ("7800 BIOS (U).rom" and/or "7800 BIOS (E).rom").
 4. Insert the SD card into a Raspberry Pi 4 (B/400) or Pi 5 (5/500/500+)
    and power on.
@@ -31,4 +31,4 @@ bm7800.cfg (which overrides cmdline.txt):
   video_driver=kms   kms (exact 59.92/49.86 Hz lock), hvs, or firmware
   audio_out=auto     auto, hdmi, or headphones (Pi 4 B only)
   gpio_joysticks=1   Enable 2-button Atari 7800 ProLine GPIO joysticks
-  cart=/roms/foo.a78 Boot straight into a specific cartridge
+  cart=/atari7800/roms/foo.a78 Boot straight into a specific cartridge

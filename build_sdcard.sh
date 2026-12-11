@@ -87,8 +87,8 @@ then
     "$SRC_DIR/tools/pi4scaler/run_tests.sh"
 fi
 
-rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu"
-mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu"
+rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels"
+mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels"
 
 # Raspberry Pi 4 & 5 firmware, DTBs, overlays, configs, licenses
 cp -r "$SRC_DIR"/sdcard/firmware/* "$STAGING_DIR/"
@@ -97,15 +97,15 @@ cp "$SRC_DIR/LICENSE" "$STAGING_DIR/LICENSE.txt"
 cp -r "$SRC_DIR/sdcard/licenses" "$STAGING_DIR/"
 cp "$SRC_DIR/docs/SDCARD_README.txt" "$STAGING_DIR/README.txt"
 
-# User folders on SD card
+# User folders on SD card (organized under /atari7800/ subdirectory)
 folder_readme() {
     mkdir -p "$STAGING_DIR/$1"
     printf '%s\r\n' "$2" > "$STAGING_DIR/$1/README.txt"
 }
-folder_readme roms   "Place Atari 7800 cartridge images here: .a78 .bin .cdf"
-folder_readme states "Saved states (.s0 - .s9) are stored here automatically."
-mkdir -p "$STAGING_DIR/bios"
-cp "$SRC_DIR/docs/ROM_README.txt" "$STAGING_DIR/bios/README.txt"
+folder_readme atari7800/roms   "Place Atari 7800 cartridge images here: .a78 .bin .cdf"
+folder_readme atari7800/states "Saved states (.s0 - .s9) are stored here automatically."
+mkdir -p "$STAGING_DIR/atari7800/bios"
+cp "$SRC_DIR/docs/ROM_README.txt" "$STAGING_DIR/atari7800/bios/README.txt"
 
 for board in "${BOARDS[@]}"
 do
@@ -118,6 +118,7 @@ do
         source "$SRC_DIR/get_gnu_toolchain.sh"
         make -j"$(nproc)"
         make -f Makefile.bootmenu TARGET="bootmenu-r${board}" -j"$(nproc)"
+        make -f Makefile.coleco TARGET="bmcoleco-r${board}" -j"$(nproc)"
     else
         ./clean_all.sh --keep-sdcard
         ./make_all.sh "$board"
@@ -132,6 +133,10 @@ do
     if [ -f "$SRC_DIR/bootmenu-r${board}.img" ]
     then
         cp "$SRC_DIR/bootmenu-r${board}.img" "$BUILD_DIR/bootmenu/"
+    fi
+    if [ -f "$SRC_DIR/bmcoleco-r${board}.img" ]
+    then
+        cp "$SRC_DIR/bmcoleco-r${board}.img" "$BUILD_DIR/coleco-kernels/"
     fi
     if [ "$board" = "pi4" ]
     then

@@ -30,7 +30,11 @@
 #include "host.h"
 #include "sdcard/sd_fs.h"
 
-#define LOG_FILE "/bm7800.log"
+#ifndef EMU_LOG_FILE
+#define EMU_LOG_FILE "/bm7800.log"
+#endif
+
+#define LOG_FILE EMU_LOG_FILE
 
 // During start up, writes the log to the card now if it goes to the file
 // (see CLogDevice::Flush()); afterwards does nothing. Implemented by the

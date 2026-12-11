@@ -1,0 +1,135 @@
+#
+# Makefile.coleco - builds the bare-metal BMColeco (ColecoVision) kernel image
+# for Raspberry Pi 4 and Raspberry Pi 5 (64-bit) powered by Gearcoleco.
+#
+#   pi4 -> make -f Makefile.coleco TARGET=bmcoleco-rpi4
+#   pi5 -> make -f Makefile.coleco TARGET=bmcoleco-rpi5
+#
+
+ROOT := $(CURDIR)
+
+ifeq ($(wildcard third_party/circle-stdlib/Config.mk),)
+$(error circle-stdlib is not configured. Run ./make_all.sh pi4 or ./make_all.sh pi5 first)
+endif
+
+include third_party/circle-stdlib/Config.mk
+include $(CIRCLEHOME)/Config.mk
+
+ifeq ($(filter 4 5,$(RASPPI)),)
+$(error BMColeco supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
+endif
+
+BM7800_VERSION ?= $(shell sh tools/version.sh --semver)
+BM7800_GIT ?= $(shell sh tools/version.sh --git)
+
+ifeq ($(RASPPI),4)
+TARGET ?= bmcoleco-rpi4
+else
+TARGET ?= bmcoleco-rpi5
+endif
+
+GC_DIR := third_party/gearcoleco
+include src/coleco/gearcoleco.mk
+
+BUILD := build/coleco
+GC_C_OBJS   := $(addprefix $(BUILD)/gc/,$(GEARCOLECO_C_SRCS:.c=.o))
+GC_CXX_OBJS := $(addprefix $(BUILD)/gc/,$(GEARCOLECO_CXX_SRCS:.cpp=.o))
+GC_LIB      := $(BUILD)/libgearcoleco.a
+
+.DEFAULT_GOAL :=
+
+OBJS = src/main.o $(BUILD)/kernel.o $(BUILD)/logging.o src/options.o src/gamepad_profiles.o \
+       src/coleco/platform.o src/coleco/input.o src/coleco/osd.o src/port/fswrap.o \
+       src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o \
+       src/av/video.o src/av/sound.o src/av/hdmisound.o src/av/scaler.o \
+       src/kms/common/filter.o src/kms/common/modes.o \
+       src/v3d/gpu.o src/v3d/draw.o src/v3d/crt.o src/v3d/shaders.o
+
+ifeq ($(RASPPI),4)
+OBJS += src/kms/pi4/dlist.o src/kms/pi4/hvs.o src/kms/pi4/display.o \
+        src/kms/pi4/phy.o src/kms/pi4/modeset.o
+else
+OBJS += src/kms/pi5/dlist.o src/kms/pi5/hvs.o src/kms/pi5/display.o \
+        src/kms/pi5/phy.o src/kms/pi5/modeset.o \
+        src/pi45/board.o src/pi45/fan.o
+endif
+
+src/av/scaler.o: OPTIMIZE = -O3
+
+include $(CIRCLEHOME)/Rules.mk
+
+INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
+
+LDFLAGS += --wrap=stat
+
+EMU_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
+              -DBM7800_GIT=\"$(BM7800_GIT)\" \
+              -DEMU_NAME=\"BMColeco\" \
+              -DEMU_TAG=\"bmcoleco\" \
+              -DEMU_CORE_LABEL=\"Gearcoleco\" \
+              -DEMU_CFG_FILE=\"SD:/bmcoleco.cfg\" \
+              -DEMU_LOG_FILE=\"/bmcoleco.log\" \
+              -DEMU_ENTRY_FN=bmcoleco_main \
+              -DGEARCOLECO_DISABLE_DISASSEMBLER \
+              -DGEARCOLECO_DISABLE_VGMRECORDER \
+              -DEMULATOR_BUILD=\"$(BM7800_VERSION)\"
+
+CFLAGS   += $(EMU_DEFINES)
+CPPFLAGS += $(EMU_DEFINES)
+
+# Port C++ files include Gearcoleco headers.
+src/coleco/%.o src/coleco/%.d: CPPFLAGS += -I src/coleco -I $(GC_DIR)/src -I $(GC_DIR)/miniz
+
+# Emulator-specific kernel.o and logging.o compiled into build/coleco/ so BM7800's objects stay untouched.
+$(BUILD)/kernel.o: src/kernel.cpp
+	@mkdir -p $(dir $@)
+	@echo "  CPP   $< (BMColeco)"
+	@$(CPP) $(CPPFLAGS) -c -o $@ $<
+
+$(BUILD)/logging.o: src/logging.cpp
+	@mkdir -p $(dir $@)
+	@echo "  CPP   $< (BMColeco)"
+	@$(CPP) $(CPPFLAGS) -c -o $@ $<
+
+# Gearcoleco core (C + C++11/14) compiled into build/coleco/libgearcoleco.a.
+GC_C_FLAGS   = -I $(GC_DIR)/miniz -DMINIZ_NO_STDIO -DMINIZ_NO_TIME -O3 -w
+GC_CXX_FLAGS = -I $(GC_DIR)/src -I $(GC_DIR)/miniz -O3 -w
+
+$(BUILD)/gc/%.o: $(GC_DIR)/%.c
+	@mkdir -p $(dir $@)
+	@echo "  CC    $<"
+	@$(CC) $(CFLAGS) $(GC_C_FLAGS) $(C_STANDARD) -c -o $@ $<
+
+$(BUILD)/gc/%.o: $(GC_DIR)/%.cpp
+	@mkdir -p $(dir $@)
+	@echo "  CPP   $<"
+	@$(CPP) $(CPPFLAGS) $(GC_CXX_FLAGS) -c -o $@ $<
+
+$(GC_LIB): $(GC_C_OBJS) $(GC_CXX_OBJS)
+	@echo "  AR    $@"
+	@rm -f $@
+	@$(AR) cr $@ $(GC_C_OBJS) $(GC_CXX_OBJS)
+
+$(TARGET).img: $(GC_LIB)
+
+LIBSTDCPP := $(shell $(CPP) $(ARCH) -print-file-name=libstdc++.a)
+LIBSUPCPP := $(shell $(CPP) $(ARCH) -print-file-name=libsupc++.a)
+LIBGCC_EH := $(shell $(CPP) $(ARCH) -print-file-name=libgcc_eh.a)
+
+LIBS := $(GC_LIB) \
+	$(LIBSTDCPP) \
+	$(LIBSUPCPP) \
+	$(LIBGCC_EH) \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \
+	$(CIRCLEHOME)/addon/SDCard/libsdcard.a \
+	$(CIRCLEHOME)/lib/usb/libusb.a \
+	$(CIRCLEHOME)/lib/input/libinput.a \
+	$(CIRCLEHOME)/addon/fatfs/libfatfs.a \
+	$(CIRCLEHOME)/lib/fs/libfs.a \
+	$(CIRCLEHOME)/lib/sound/libsound.a \
+	$(CIRCLEHOME)/lib/sched/libsched.a \
+	$(CIRCLEHOME)/lib/libcircle.a
+
+-include $(DEPS)

@@ -30,8 +30,8 @@ BOARD=${BOARD:-pi4}
 RASPI=${BOARD#pi}
 
 case "$RASPI" in
-    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4 ;;
-    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5 ;;
+    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4; COLECO=bmcoleco-rpi4 ;;
+    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -125,5 +125,11 @@ echo "BUILD BOOT MENU (${BOOTMENU}.img)"
 echo "=============================================================="
 rm -f src/bootmenu/*.o src/bootmenu/*.d "${BOOTMENU}.img" "${BOOTMENU}.elf" "${BOOTMENU}.lst" "${BOOTMENU}.map"
 make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD BMCOLECO (${COLECO}.img)"
+echo "=============================================================="
+rm -f src/coleco/*.o src/coleco/*.d build/coleco/kernel.o build/coleco/logging.o "${COLECO}.img" "${COLECO}.elf" "${COLECO}.lst" "${COLECO}.map"
+make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
 echo
-echo "Built $KERNEL and ${BOOTMENU}.img for $BOARD"
+echo "Built $KERNEL, ${BOOTMENU}.img, and ${COLECO}.img for $BOARD"

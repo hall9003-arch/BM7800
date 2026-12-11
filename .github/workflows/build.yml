@@ -1,4 +1,4 @@
-name: Build BM7800 (Pi 4 & Pi 5)
+name: Build BM7800 & Retro Multi-Boot (Pi 4 & Pi 5)
 
 on:
   push:
@@ -44,10 +44,10 @@ jobs:
       - name: Ensure scripts are executable
         run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh tools/version.sh
 
-      - name: Build ${{ matrix.board }} (BM7800 + Boot Menu)
+      - name: Build ${{ matrix.board }} (BM7800 + Boot Menu + BMColeco)
         run: ./build_sdcard.sh ${{ matrix.board }} --skip-tests
 
-      - name: Upload ${{ matrix.board }} SD card files
+      - name: Upload ${{ matrix.board }} BM7800 SD card files
         uses: actions/upload-artifact@v4
         with:
           name: sdcard-${{ matrix.board }}
@@ -60,6 +60,14 @@ jobs:
         with:
           name: bootmenu-${{ matrix.board }}
           path: build/bootmenu/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload ${{ matrix.board }} BMColeco kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: coleco-${{ matrix.board }}
+          path: build/coleco-kernels/
           if-no-files-found: error
           retention-days: 1
 
@@ -83,6 +91,13 @@ jobs:
           path: build/bootmenu
           merge-multiple: true
 
+      - name: Download Pi 4 and Pi 5 BMColeco kernels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coleco-*
+          path: build/coleco-kernels
+          merge-multiple: true
+
       - name: Verify standalone BM7800 SD card package
         run: |
           chmod +x check_release_files.sh build_multiboot_sdcard.sh tools/version.sh
@@ -95,12 +110,12 @@ jobs:
           path: build/sdcard/
           if-no-files-found: error
 
-      - name: Assemble combined BM7800 + BMA800XL multi-boot SD card
-        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --out build/sdcard-multiboot
+      - name: Assemble 4-system Retro multi-boot SD card (7800 + 800XL + C64 + ColecoVision)
+        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --coleco-dir build/coleco-kernels --out build/sdcard-multiboot
 
-      - name: Upload combined BM7800 + BMA800XL multi-boot SD card image
+      - name: Upload 4-system Retro multi-boot SD card image
         uses: actions/upload-artifact@v4
         with:
-          name: bm-atari-multiboot-pi4-pi5
+          name: bm-retro-multiboot-pi4-pi5
           path: build/sdcard-multiboot/
           if-no-files-found: error

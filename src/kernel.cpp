@@ -34,12 +34,28 @@
 #include <circle/usb/usbhid.h>
 #include <circle_glue.h>
 
+#ifndef EMU_NAME
+#define EMU_NAME "BM7800"
+#endif
+#ifndef EMU_TAG
+#define EMU_TAG "bm7800"
+#endif
+#ifndef EMU_CORE_LABEL
+#define EMU_CORE_LABEL "ProSystem"
+#endif
+#ifndef EMU_CFG_FILE
+#define EMU_CFG_FILE "SD:/bm7800.cfg"
+#endif
+#ifndef EMU_ENTRY_FN
+#define EMU_ENTRY_FN bm7800_main
+#endif
+
 extern "C" {
-// From src/port/platform.c: the BM7800 emulator entry point on core 1.
-void bm7800_main(void);
+// Emulator entry point on core 1 (bm7800_main or bmcoleco_main).
+void EMU_ENTRY_FN(void);
 }
 
-static const char FromKernel[] = "bm7800";
+static const char FromKernel[] = EMU_TAG;
 
 static const char *const kUSBVolume[HOST_USB_STICKS] = {"USB:", "USB2:", "USB3:"};
 
@@ -83,7 +99,7 @@ void CEmulatorCore::Run(unsigned nCore) {
     while (!m_bLaunch) {
       DataMemBarrier();
     }
-    bm7800_main();
+    EMU_ENTRY_FN();
   }
   // Cores 2 and 3 help draw smoothed and CRT frames when ARM fallback is used.
   if (nCore >= 2) {
@@ -157,8 +173,8 @@ bool CKernel::Initialize(void) {
     return false;
   }
   mLogger.RegisterPanicHandler(PanicHandler);
-  mLogger.Write(FromKernel, LogNotice, "BM7800 " BM7800_VERSION " (" BM7800_GIT
-                ", ProSystem)");
+  mLogger.Write(FromKernel, LogNotice, EMU_NAME " " BM7800_VERSION " (" BM7800_GIT
+                ", " EMU_CORE_LABEL ")");
   if (mCPUThrottle.IsDynamic()) {
     mLogger.Write(FromKernel, LogNotice, "ARM clock %u MHz (maximum %u MHz)",
                   mCPUThrottle.GetClockRate() / 1000000,
@@ -181,8 +197,8 @@ bool CKernel::Initialize(void) {
     mLogger.Write(FromKernel, LogError, "Cannot mount the SD card");
     return false;
   }
-  // Settings saved by the BM7800 OSD menu win over cmdline.txt.
-  mOptions.LoadSettings("SD:/bm7800.cfg");
+  // Settings saved by the emulator OSD menu win over cmdline.txt.
+  mOptions.LoadSettings(EMU_CFG_FILE);
 
   const char *logging = mOptions.Get("enable_logging", "off");
   if (strcmp(logging, "file") == 0) {

@@ -233,10 +233,26 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(cfg, "last=bma800xl") != NULL);
 	assert(strstr(cfg, "timeout=5") != NULL);
 
+	bm_bootmenu_parse_cfg("last=bmc64\ntimeout=3\n", &s);
+	assert(s.last_target == BM_TARGET_BMC64);
+	assert(s.timeout_seconds == 3);
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bmc64") != NULL);
+
+	bm_bootmenu_parse_cfg("last=bmcoleco\ntimeout=10\n", &s);
+	assert(s.last_target == BM_TARGET_BMCOLECO);
+	assert(s.timeout_seconds == 10);
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bmcoleco") != NULL);
+
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4), "bm7800-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 5), "bm7800-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 4), "bma800xl-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 5), "bma800xl-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 4), "bmc64-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 5), "bmc64-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 4), "bmcoleco-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "kernel=bm7800-rpi4.img") != NULL);
@@ -248,6 +264,16 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bma800xl-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bma800xl-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bma800xl.txt") != NULL);
+
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMC64, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bmc64-rpi4.img") != NULL);
+	assert(strstr(tb, "kernel=bmc64-rpi5.img") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bmc64.txt") != NULL);
+
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMCOLECO, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bmcoleco-rpi4.img") != NULL);
+	assert(strstr(tb, "kernel=bmcoleco-rpi5.img") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bmcoleco.txt") != NULL);
 
 	printf("PASS: test_bootmenu_config_and_tryboot\n");
 }

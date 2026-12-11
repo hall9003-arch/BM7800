@@ -148,8 +148,9 @@ CBootMenuKernel::CBootMenuKernel(void)
       m_PrevPadBits(0), m_bGPIO(false), m_PrevGpioBits(0) {
   s_pThis = this;
   bm_bootmenu_defaults(&m_Settings);
-  m_bTargetReady[0] = false;
-  m_bTargetReady[1] = false;
+  for (int i = 0; i < BM_TARGET_COUNT; i++) {
+    m_bTargetReady[i] = false;
+  }
   for (unsigned i = 0; i < BM_MENU_MAX_KBDS; i++) {
     m_pKeyboard[i] = 0;
     m_KeyboardIdx[i] = i;
@@ -242,10 +243,11 @@ bool CBootMenuKernel::Initialize(void) {
 
   // Probe which kernels are installed on the SD card.
   char path[64];
-  snprintf(path, sizeof path, "SD:/%s", bm_bootmenu_kernel_file(BM_TARGET_BM7800, RASPPI));
-  m_bTargetReady[BM_TARGET_BM7800] = FileExists(path);
-  snprintf(path, sizeof path, "SD:/%s", bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, RASPPI));
-  m_bTargetReady[BM_TARGET_BMA800XL] = FileExists(path);
+  for (int i = 0; i < BM_TARGET_COUNT; i++) {
+    snprintf(path, sizeof path, "SD:/%s",
+             bm_bootmenu_kernel_file((enum bm_boot_target)i, RASPPI));
+    m_bTargetReady[i] = FileExists(path);
+  }
 
   m_nSelected = m_Settings.last_target;
   if (m_nSelected < 0 || m_nSelected >= BM_TARGET_COUNT) {
@@ -322,9 +324,14 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   }
 
   // Show launch splash before resetting.
-  const char *msg = (target == BM_TARGET_BM7800)
-                        ? "Booting Atari 7800 ProSystem (BM7800)..."
-                        : "Booting Atari 800XL / XE / 5200 (BMA800XL)...";
+  const char *msg = "Booting emulator...";
+  switch (target) {
+  case BM_TARGET_BM7800:   msg = "Booting Atari 7800 ProSystem (BM7800)..."; break;
+  case BM_TARGET_BMA800XL: msg = "Booting Atari 800XL / XE / 5200 (BMA800XL)..."; break;
+  case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
+  case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
+  default: break;
+  }
   Render(-1.0, msg, false);
   PresentCanvas();
   CTimer::SimpleMsDelay(120);
@@ -452,82 +459,82 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   FillRect(0, 0, CANVAS_W, CANVAS_H, kColBg);
 
   // Main panel
-  FillRect(20, 14, CANVAS_W - 40, CANVAS_H - 28, kColPanel);
-  DrawBorder(20, 14, CANVAS_W - 40, CANVAS_H - 28, 2, kColBorder);
+  FillRect(18, 10, CANVAS_W - 36, CANVAS_H - 20, kColPanel);
+  DrawBorder(18, 10, CANVAS_W - 36, CANVAS_H - 20, 2, kColBorder);
 
-  // Retro Atari rainbow stripe bar
+  // Retro rainbow stripe bar
   static const uint32_t stripes[5] = {
       kColStripe1, kColStripe2, kColStripe3, kColStripe4, kColStripe5};
   for (int i = 0; i < 5; i++) {
-    FillRect(22 + i * 119, 16, 120, 4, stripes[i]);
+    FillRect(20 + i * 120, 12, 120, 4, stripes[i]);
   }
 
-  DrawTextCentered(30, "ATARI BARE-METAL BOOT MENU", kColGold, 2);
+  DrawTextCentered(22, "RETRO BARE-METAL BOOT MENU", kColGold, 2);
 
   char sub[96];
   snprintf(sub, sizeof sub, "%s  |  v%s (%s)",
            CMachineInfo::Get()->GetMachineName(), BM7800_VERSION, BM7800_GIT);
-  DrawTextCentered(54, sub, kColMuted, 1);
+  DrawTextCentered(44, sub, kColMuted, 1);
 
-  // Card 0: BM7800 (Atari 7800)
-  {
-    bool sel = (m_nSelected == 0);
-    FillRect(44, 78, 552, 66, sel ? kColCardSel : kColCard);
-    DrawBorder(44, 78, 552, 66, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(60, 90, "1. ATARI 7800 ProSystem  (BM7800)", sel ? kColGold : kColText, 1);
-    DrawText(60, 108, "ProSystem + BupChip | KMS 59.92/49.86Hz | V3D CRT", kColMuted, 1);
-    DrawText(60, 124, "ROMs: SD:/roms/ (.a78 .bin .cdf)  |  2-Btn ProLine", kColMuted, 1);
-    DrawText(516, 90, m_bTargetReady[0] ? "[READY]" : "[MISSING]",
-             m_bTargetReady[0] ? kColReady : kColError, 1);
+  static const char *const kTitles[BM_TARGET_COUNT] = {
+      "1. ATARI 7800 ProSystem  (BM7800)",
+      "2. ATARI 800XL / XE/5200 (BMA800XL)",
+      "3. COMMODORE 64          (BMC64)",
+      "4. COLECOVISION          (BMColeco)",
+  };
+  static const char *const kDetails[BM_TARGET_COUNT] = {
+      "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
+      "atari800 + AltirraOS | SD:/atari800/{ROM,disks,...}",
+      "VICE Bare-Metal | SD:/C64/ /disks/C64/ /carts/C64/",
+      "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
+  };
+
+  for (int i = 0; i < BM_TARGET_COUNT; i++) {
+    bool sel = (m_nSelected == i);
+    int cy = 60 + i * 50;
+    FillRect(38, cy, 564, 44, sel ? kColCardSel : kColCard);
+    DrawBorder(38, cy, 564, 44, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, cy + 8, kTitles[i], sel ? kColGold : kColText, 1);
+    DrawText(52, cy + 24, kDetails[i], kColMuted, 1);
+    DrawText(522, cy + 8, m_bTargetReady[i] ? "[READY]" : "[MISSING]",
+             m_bTargetReady[i] ? kColReady : kColError, 1);
   }
 
-  // Card 1: BMA800XL (Atari 800XL / XE / 5200)
+  // Row 4: Auto-Boot timer setting
   {
-    bool sel = (m_nSelected == 1);
-    FillRect(44, 156, 552, 66, sel ? kColCardSel : kColCard);
-    DrawBorder(44, 156, 552, 66, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(60, 168, "2. ATARI 800XL / XE / 5200  (BMA800XL)", sel ? kColGold : kColText, 1);
-    DrawText(60, 186, "atari800 + AltirraOS | KMS Exact Hz | Wi-Fi Web UI", kColMuted, 1);
-    DrawText(60, 202, "Media: SD:/disks/ /programs/ /carts/ /tapes/", kColMuted, 1);
-    DrawText(516, 168, m_bTargetReady[1] ? "[READY]" : "[MISSING]",
-             m_bTargetReady[1] ? kColReady : kColError, 1);
-  }
-
-  // Row 2: Auto-Boot timer setting
-  {
-    bool sel = (m_nSelected == 2);
+    bool sel = (m_nSelected == BM_TARGET_COUNT);
     char tbuf[64];
     if (m_Settings.timeout_seconds > 0)
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < %d sec >", m_Settings.timeout_seconds);
     else
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < Off >");
-    FillRect(44, 234, 552, 26, sel ? kColCardSel : kColCard);
-    DrawBorder(44, 234, 552, 26, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(60, 243, tbuf, sel ? kColGold : kColText, 1);
+    FillRect(38, 264, 564, 24, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 264, 564, 24, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 272, tbuf, sel ? kColGold : kColText, 1);
   }
 
-  // Row 3: Shut Down Pi
+  // Row 5: Shut Down Pi
   {
-    bool sel = (m_nSelected == 3);
-    FillRect(44, 268, 552, 26, sel ? kColCardSel : kColCard);
-    DrawBorder(44, 268, 552, 26, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(60, 277, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
+    bool sel = (m_nSelected == BM_TARGET_COUNT + 1);
+    FillRect(38, 293, 564, 24, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 293, 564, 24, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 301, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
   }
 
   // Status or auto-boot countdown bar
   if (status_msg && *status_msg) {
-    DrawTextCentered(306, status_msg, status_error ? kColError : kColReady, 1);
+    DrawTextCentered(324, status_msg, status_error ? kColError : kColReady, 1);
   } else if (countdown_left > 0.0) {
     char cbuf[80];
     int secs = (int)(countdown_left + 0.99);
-    const char *tname = (m_Settings.last_target == BM_TARGET_BMA800XL) ? "BMA800XL" : "BM7800";
+    const char *tname = bm_bootmenu_target_name((enum bm_boot_target)m_Settings.last_target);
     snprintf(cbuf, sizeof cbuf, "Auto-booting %s in %d s... (press any key to cancel)", tname, secs);
-    DrawTextCentered(306, cbuf, kColGold, 1);
+    DrawTextCentered(324, cbuf, kColGold, 1);
   } else {
-    DrawTextCentered(306, "Tip: Selecting 'Reboot' in either emulator returns here.", kColMuted, 1);
+    DrawTextCentered(324, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
   }
 
-  DrawTextCentered(326, "Up/Down: Select   Enter/A/Fire: Boot   1/2: Quick Launch", kColMuted, 1);
+  DrawTextCentered(337, "Up/Down: Select   Enter/A/Fire: Boot   1-4: Quick Launch", kColMuted, 1);
 }
 
 //
@@ -708,6 +715,10 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_KP_1:       return NavBoot7800;
     case K_1 + 1:
     case K_KP_2:       return NavBoot800XL;
+    case K_1 + 2:
+    case K_KP_3:       return NavBootC64;
+    case K_1 + 3:
+    case K_KP_4:       return NavBootColeco;
     case K_POWER:      return NavPowerOff;
     default:           return NavNone;
     }
@@ -786,16 +797,17 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
       status_err = false;
       dirty = true;
 
+      enum { kTotalRows = BM_TARGET_COUNT + 2 };
       switch (act) {
       case NavUp:
-        m_nSelected = (m_nSelected + 3) % 4;
+        m_nSelected = (m_nSelected + kTotalRows - 1) % kTotalRows;
         break;
       case NavDown:
-        m_nSelected = (m_nSelected + 1) % 4;
+        m_nSelected = (m_nSelected + 1) % kTotalRows;
         break;
       case NavLeft:
       case NavRight:
-        if (m_nSelected == 2) {
+        if (m_nSelected == BM_TARGET_COUNT) {
           int dir = (act == NavRight) ? 1 : -1;
           int idx = 0;
           for (int i = 0; i < 4; i++) {
@@ -809,13 +821,10 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
         }
         break;
       case NavOk:
-        if (m_nSelected == 0) {
-          if (!LaunchTarget(BM_TARGET_BM7800, status_msg, sizeof status_msg))
+        if (m_nSelected >= 0 && m_nSelected < BM_TARGET_COUNT) {
+          if (!LaunchTarget((enum bm_boot_target)m_nSelected, status_msg, sizeof status_msg))
             status_err = true;
-        } else if (m_nSelected == 1) {
-          if (!LaunchTarget(BM_TARGET_BMA800XL, status_msg, sizeof status_msg))
-            status_err = true;
-        } else if (m_nSelected == 2) {
+        } else if (m_nSelected == BM_TARGET_COUNT) {
           int idx = 0;
           for (int i = 0; i < 4; i++) {
             if (kTimeouts[i] == m_Settings.timeout_seconds) {
@@ -825,18 +834,28 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
           }
           m_Settings.timeout_seconds = kTimeouts[(idx + 1) % 4];
           SaveSettings();
-        } else if (m_nSelected == 3) {
+        } else if (m_nSelected == BM_TARGET_COUNT + 1) {
           PowerOff();
         }
         break;
       case NavBoot7800:
-        m_nSelected = 0;
+        m_nSelected = BM_TARGET_BM7800;
         if (!LaunchTarget(BM_TARGET_BM7800, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavBoot800XL:
-        m_nSelected = 1;
+        m_nSelected = BM_TARGET_BMA800XL;
         if (!LaunchTarget(BM_TARGET_BMA800XL, status_msg, sizeof status_msg))
+          status_err = true;
+        break;
+      case NavBootC64:
+        m_nSelected = BM_TARGET_BMC64;
+        if (!LaunchTarget(BM_TARGET_BMC64, status_msg, sizeof status_msg))
+          status_err = true;
+        break;
+      case NavBootColeco:
+        m_nSelected = BM_TARGET_BMCOLECO;
+        if (!LaunchTarget(BM_TARGET_BMCOLECO, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavPowerOff:

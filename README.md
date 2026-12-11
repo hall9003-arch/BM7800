@@ -44,21 +44,27 @@ Copy the contents of `build/sdcard/` (produced by `./build_sdcard.sh` or downloa
 ├── config.txt             # Pi 4/5 firmware boot configuration
 ├── cmdline.txt            # Boot options (e.g. fast=true crt_shader=1)
 ├── bm7800.cfg             # Created automatically when saving from OSD menu
-├── roms/                  # Place .a78, .bin, .cdf cartridges here
-├── bios/                  # Optional: 7800 BIOS (U).rom / 7800 BIOS (E).rom
-└── states/                # Save states (.s0 - .s9)
+└── atari7800/
+    ├── roms/              # Place .a78, .bin, .cdf cartridges here
+    ├── bios/              # Optional: 7800 BIOS (U).rom / 7800 BIOS (E).rom
+    └── states/            # Save states (.s0 - .s9)
 ```
 
 ---
 
-## Multi-Boot SD Card (BM7800 + BMA800XL)
+## 4-System Retro Multi-Boot SD Card (7800 + 800XL + C64 + ColecoVision)
 
-You can also combine **BM7800** (Atari 7800) and **[BMA800XL](https://github.com/aminch/bma800xl)** (Atari 400/800/XL/XE/5200) onto a single FAT32 SD card with an instant-boot graphical **BM-Atari Boot Menu**:
+Combine **4 bare-metal retro emulators** onto a single Raspberry Pi 4 & Pi 5 FAT32 SD card with an instant-boot graphical **Retro Bare-Metal Boot Menu**:
+
+1. **Atari 7800 ProSystem (`BM7800`)** — ProSystem + BupChip (`bm7800-rpi4/5.img`) -> `/atari7800/{bios,roms,states}`
+2. **Atari 800XL / XE / 5200 (`[BMA800XL](https://github.com/aminch/bma800xl)`)** — atari800 + AltirraOS (`bma800xl-rpi4/5.img`, configured with `root=/atari800`) -> `/atari800/{ROM,disks,programs,carts,tapes,states}`
+3. **Commodore 64 (`[BMC64](https://github.com/randyrossi/bmc64)`)** — VICE bare-metal (`bmc64-rpi4/5.img`) -> `/C64/`, `/DRIVES/`, `/disks/C64/`, `/carts/C64/`, `/tapes/C64/`, `/prg/`, `/snapshots/C64/`
+4. **ColecoVision (`BMColeco`)** — **[Gearcoleco](https://github.com/drhelius/Gearcoleco)** Z80 + TMS9918A/F18A + SN76489/SGM (`bmcoleco-rpi4/5.img`) with KMS exact refresh lock, V3D CRT shaders, virtual keypad, and USB mouse spinner -> `/coleco/{bios,roms,states}`
 
 - Normal power-on boots `bootmenu-rpi4.img` (Pi 4) or `bootmenu-rpi5.img` (Pi 5).
-- Choose **Atari 7800 (BM7800)** or **Atari 800XL (BMA800XL)** via keyboard, USB gamepad, or GPIO Port 1 joystick (with an optional auto-boot countdown saved in `bootmenu.cfg`).
-- Uses Raspberry Pi 4 & 5 native one-shot **`tryboot`** (`0x00038064` + `tryboot.txt`) for a 100% clean bare-metal reset into the selected emulator. Selecting **Reboot Pi** in either emulator automatically returns to the Boot Menu.
-- Build locally with `./build_multiboot_sdcard.sh`, or download the **`bm-atari-multiboot-pi4-pi5`** artifact from GitHub Actions.
+- Choose any system via keyboard (`1`–`4` or arrows + Enter), USB gamepad, or GPIO Port 1 joystick (with an optional auto-boot countdown saved in `bootmenu.cfg`).
+- Uses Raspberry Pi 4 & 5 native one-shot **`tryboot`** (`0x00038064` + `tryboot.txt`) for a 100% clean bare-metal reset into the selected emulator. Selecting **Reboot** in any emulator automatically returns to the Boot Menu.
+- Build locally with `./build_multiboot_sdcard.sh`, or download the **`bm-retro-multiboot-pi4-pi5`** artifact from GitHub Actions.
 
 ---
 
@@ -90,4 +96,5 @@ Pushing this repository to GitHub automatically runs the PC unit tests and compi
 
 - Bare-metal Pi 4 & 5 Circle kernel, KMS/HVS driver, V3D CRT shader, and audio engine adapted from **[BMA800XL](https://github.com/aminch/bma800xl)** by aminch and **[BMC64](https://github.com/randyrossi/bmc64)** by Randy Rossi (GPL-3.0 / Apache-2.0).
 - Atari 7800 emulation based on **[ProSystem](https://github.com/libretro/prosystem-libretro)** by Greg Stanton and contributors (GPL-2.0), plus **BupBoop / CoreTone**.
+- ColecoVision emulation powered by **[Gearcoleco](https://github.com/drhelius/Gearcoleco)** by Ignacio Sanchez (GPL-3.0).
 - Built on **[Circle](https://github.com/rsta2/circle)** by Rene Stange and **[circle-stdlib](https://github.com/smuehlst/circle-stdlib)** by Stephan Muehlstrasser.

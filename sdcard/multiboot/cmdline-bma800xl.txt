@@ -1,1 +1,1 @@
-fast=true audio_out=auto
+fast=true audio_out=auto root=/atari800

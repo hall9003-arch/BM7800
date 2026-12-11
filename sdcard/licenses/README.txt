@@ -7,6 +7,8 @@ BM7800 incorporates open-source software under the following licenses:
   GNU GPL v3.0 (see /LICENSE.txt) and Apache 2.0 (Apache-2.0.txt)
 - ProSystem Atari 7800 emulator core (Greg Stanton / libretro):
   GNU GPL v2.0 (ProSystem.txt, GPL-2.0.txt)
+- Gearcoleco ColecoVision emulator core (Ignacio Sanchez):
+  GNU GPL v3.0 (Gearcoleco.txt)
 - BupBoop / CoreTone audio engine:
   See BupBoop.txt
 - Circle & circle-stdlib (Rene Stange / Stephan Muehlstrasser):

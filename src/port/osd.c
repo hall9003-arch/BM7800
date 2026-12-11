@@ -229,7 +229,7 @@ struct browser_entry {
 	int is_drive;
 };
 
-static char browser_dir[BROWSER_PATH_MAX] = "/roms";
+static char browser_dir[BROWSER_PATH_MAX] = "/atari7800/roms";
 static struct browser_entry browser_entries[BROWSER_MAX_ENTRIES];
 static int browser_count = 0;
 static int browser_sel = 0;
@@ -324,8 +324,12 @@ static void browser_scan(void)
 
 	dp = opendir(browser_dir);
 	if (!dp) {
-		/* Fall back to SD root if /roms does not exist yet. */
-		if (strcmp(browser_dir, "/roms") == 0) {
+		/* Fall back from /atari7800/roms -> /roms -> / if subdirectories don't exist yet. */
+		if (strcmp(browser_dir, "/atari7800/roms") == 0) {
+			strcpy(browser_dir, "/roms");
+			dp = opendir(browser_dir);
+		}
+		if (!dp && strcmp(browser_dir, "/roms") == 0) {
 			strcpy(browser_dir, "/");
 			dp = opendir(browser_dir);
 		}
@@ -867,9 +871,9 @@ void bm7800_osd_render(uint8_t *fb, int pitch, int view_x, int view_y, int view_
 			draw_str(fb, pitch, view_x, view_y, view_w, view_h, 16, 56,
 			         "No .a78 / .bin / .cdf ROMs found.", COL_MUTED, -1, 36);
 			draw_str(fb, pitch, view_x, view_y, view_w, view_h, 16, 70,
-			         "Copy ROMs to SD:/roms/ or a USB", COL_MUTED, -1, 36);
+			         "Copy ROMs to SD:/atari7800/roms/ or", COL_MUTED, -1, 36);
 			draw_str(fb, pitch, view_x, view_y, view_w, view_h, 16, 82,
-			         "drive and press Back/Menu.", COL_MUTED, -1, 36);
+			         "a USB drive and press Back/Menu.", COL_MUTED, -1, 36);
 		} else {
 			for (i = 0; i < BROWSER_VISIBLE && (browser_scroll + i) < browser_count; i++) {
 				int idx = browser_scroll + i;

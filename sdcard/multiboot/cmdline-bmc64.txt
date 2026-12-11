@@ -1,0 +1,1 @@
+fast=true machine_timing=ntsc-hdmi scaling_params=384,240,1152,720 audio_out=auto

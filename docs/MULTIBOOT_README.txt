@@ -1,34 +1,72 @@
-BM-Atari Multi-Boot SD Card (BM7800 + BMA800XL) for Raspberry Pi 4 & 5
-======================================================================
-
-This SD card combines two bare-metal Raspberry Pi 4 & 5 Atari emulators
-behind an instant-boot graphical Boot Menu:
-
-  1. Atari 7800 ProSystem         (BM7800)
-  2. Atari 800XL / 130XE / 5200   (BMA800XL)
+Retro Bare-Metal Multi-Boot SD Card (Pi 4 & Pi 5)
+=================================================
+Atari 7800 (BM7800) + Atari 800XL (BMA800XL) + Commodore 64 (BMC64) + ColecoVision (BMColeco)
 
 Quick Start
 -----------
-1. Copy all files from this folder to the root of a FAT32-formatted SD card.
-2. Place your Atari 7800 ROMs (.a78, .bin, .cdf) in /roms/
-   (optional 7800 BIOS files in /bios/).
-3. Place your Atari 800XL / 5200 media in /disks/, /programs/, /carts/,
-   and /tapes/ (optional OS/BASIC ROMs in /ROM/).
-4. Insert into a Raspberry Pi 4 (B/400) or Pi 5 (5/500/500+) and power on.
+1. Copy ALL files and folders from this directory to the root of a
+   FAT32-formatted microSD card.
+2. Add your BIOS and game files into each system's subdirectory (see below).
+3. Insert the SD card into a Raspberry Pi 4 (4 B / 400) or Pi 5 (5 / 500 / 500+)
+   and power on.
 
-Using the Boot Menu
--------------------
-- Navigate with Arrow keys, USB Gamepad D-Pad/Stick, or GPIO Port 1 Joystick.
-- Press Enter / Space / Gamepad A / Fire (or keys 1 / 2) to launch.
-- Optional Auto-Boot Timer (Off / 3s / 5s / 10s) boots your last selected
-  system automatically unless interrupted; saved in /bootmenu.cfg.
-- Returning to the Boot Menu: select "Reboot Pi" inside either BM7800 or
-  BMA800XL (or power-cycle the Pi) — the one-shot tryboot flag clears
-  automatically and brings you right back to the Boot Menu!
+Per-System Subdirectory Layout
+------------------------------
+- Atari 7800 (BM7800):
+    /atari7800/roms/       Cartridges: .a78 .bin .cdf
+    /atari7800/bios/       Optional: 7800 BIOS (U).rom / 7800 BIOS (E).rom
+    /atari7800/states/     Save states (.s0 - .s9)
 
-Per-Emulator Boot Options
--------------------------
-- cmdline.txt           Boot Menu options (add gpio_joysticks=1 for GPIO nav)
-- cmdline-bm7800.txt    BM7800 options (overridden by /bm7800.cfg)
-- cmdline-bma800xl.txt  BMA800XL options (overridden by /bma800xl.cfg)
-- config-common.txt     Shared HDMI / firmware settings for all kernels
+- Atari 800XL / 130XE / 5200 (BMA800XL, configured via root=/atari800):
+    /atari800/ROM/         Optional: real Atari OS/BASIC/5200 ROMs (AltirraOS built-in)
+    /atari800/disks/       Disk images (.atr .xfd .dcm)
+    /atari800/programs/    Executables (.xex .com .exe)
+    /atari800/carts/       Cartridges (.car .rom .bin)
+    /atari800/tapes/       Cassette images (.cas)
+    /atari800/states/      Save states
+
+- Commodore 64 (BMC64):
+    /C64/                  C64 system ROMs (kernal, basic, chargen) + keymaps
+    /DRIVES/               Commodore drive ROMs (d1541II, dos1541, etc.)
+    /disks/C64/            Disk images (.d64 .g64 .d71 .d81)
+    /carts/C64/            Cartridges (.crt .bin)
+    /tapes/C64/            Tape images (.tap .t64)
+    /prg/                  Program files (.prg .p00)
+    /snapshots/C64/        Snapshots
+
+- ColecoVision (BMColeco / Gearcoleco):
+    /coleco/bios/          REQUIRED: 8 KB coleco.rom BIOS dump
+    /coleco/roms/          Cartridges: .col .cv .rom .bin .zip
+    /coleco/states/        Save states (.s0 - .s9)
+
+Boot Menu Controls
+------------------
+- Up / Down (or D-Pad / Left Stick / GPIO Port 1):  Select system or option
+- Enter / Space / Gamepad A or B / GPIO Fire:       Boot selected system
+- Number keys 1 / 2 / 3 / 4:                        Quick-launch system 1-4
+- Left / Right on "Auto-Boot Last System":          Off, 3s, 5s, or 10s
+- Returning to Boot Menu:                           Select "Reboot" in any emulator
+                                                    (or power-cycle the Pi)
+
+ColecoVision (BMColeco) Controls
+--------------------------------
+- OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
+- Virtual Keypad:  F2 (Keyboard) | Select+Y (Gamepad) | Main Menu -> Virtual Keypad
+- Player 1:        Arrows, Z/Ctrl/Space (Left Fire), X/Alt (Right Fire),
+                   Top-row 0-9, - (*), = (#) or Numpad 0-9, *, / (#)
+                   Gamepad: D-Pad/Stick, B (Left Fire), A (Right Fire),
+                            X (Keypad 1), Y (Keypad 2), L (*), R (#), Start (1)
+- Roller / Turbo:  USB Mouse horizontal movement -> Spinner 1
+- Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
+
+How Multi-Boot Works
+--------------------
+Normal power-on boots bootmenu-rpi4.img (Pi 4) or bootmenu-rpi5.img (Pi 5).
+Selecting a system writes a one-shot SD:/tryboot.txt and triggers Raspberry Pi
+hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
+  - bm7800-rpi4.img   / bm7800-rpi5.img    (cmdline-bm7800.txt)
+  - bma800xl-rpi4.img / bma800xl-rpi5.img  (cmdline-bma800xl.txt)
+  - bmc64-rpi4.img    / bmc64-rpi5.img     (cmdline-bmc64.txt)
+  - bmcoleco-rpi4.img / bmcoleco-rpi5.img  (cmdline-bmcoleco.txt)
+Because tryboot is one-shot in Pi 4/5 firmware, any subsequent reboot or power
+cycle automatically returns to the Boot Menu.
