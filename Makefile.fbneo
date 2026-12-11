@@ -124,8 +124,8 @@ $(BUILD)/logging.o: src/logging.cpp
 
 # ---- Host code-generation step (driverlist.h, m68kops.c, ctv.h, etc.) -----
 $(FBNEO_GEN_STAMP):
-	@mkdir -p $(FBNEO_GENERATED_DIR) $(BUILD)/gen
 	@echo "  GEN   FBNeo arcade driverlist.h & lookup tables..."
+	$(if $(shell mkdir -p $(FBNEO_GENERATED_DIR) $(BUILD)/gen),)
 	$(file >$(BUILD)/gen/sources.txt,$(SOURCES_CXX))
 	@tr ' ' '\n' < $(BUILD)/gen/sources.txt > $(BUILD)/gen/sources_lines.txt
 	@perl $(FBNEO_SCRIPTS_DIR)/gamelist.pl -o $(FBNEO_GENERATED_DIR)/driverlist.h \
