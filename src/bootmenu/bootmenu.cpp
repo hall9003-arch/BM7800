@@ -144,12 +144,15 @@ CBootMenuKernel::CBootMenuKernel(void)
       mGPIOManager(&mInterrupt), mEMMC(&mInterrupt, &mTimer, &mActLED),
       mUSBHCI(&mInterrupt, &mTimer, TRUE), m_pFB(0), m_nFBWidth(0),
       m_nFBHeight(0), m_nFBPitch(0), m_nFBDepth(32), m_pCanvas(0), m_pLineBuf(0),
-      m_nSelected(0), m_bPowerOffRequested(false), m_KeyHead(0), m_KeyTail(0),
-      m_PrevPadBits(0), m_bGPIO(false), m_PrevGpioBits(0) {
+      m_bC64RomsReady(false), m_nSelected(0), m_bPowerOffRequested(false), m_KeyHead(0),
+      m_KeyTail(0), m_PrevPadBits(0), m_bGPIO(false), m_PrevGpioBits(0) {
   s_pThis = this;
   bm_bootmenu_defaults(&m_Settings);
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
     m_bTargetReady[i] = false;
+  }
+  for (int i = 0; i < BM_C64_ROM_COUNT; i++) {
+    m_bC64RomPresent[i] = false;
   }
   for (unsigned i = 0; i < BM_MENU_MAX_KBDS; i++) {
     m_pKeyboard[i] = 0;
@@ -249,6 +252,9 @@ bool CBootMenuKernel::Initialize(void) {
     m_bTargetReady[i] = FileExists(path);
   }
 
+  // Ensure BMC64 runtime directories exist and auto-normalize VICE C64 ROM names.
+  PrepareC64Roms();
+
   m_nSelected = m_Settings.last_target;
   if (m_nSelected < 0 || m_nSelected >= BM_TARGET_COUNT) {
     m_nSelected = BM_TARGET_BM7800;
@@ -259,6 +265,110 @@ bool CBootMenuKernel::Initialize(void) {
 bool CBootMenuKernel::FileExists(const char *path) {
   FILINFO fno;
   return f_stat(path, &fno) == FR_OK && fno.fsize > 0;
+}
+
+bool CBootMenuKernel::FileExistsWithSize(const char *path, unsigned expected_size) {
+  FILINFO fno;
+  if (f_stat(path, &fno) != FR_OK) {
+    return false;
+  }
+  if (fno.fattrib & AM_DIR) {
+    return false;
+  }
+  return expected_size == 0 ? (fno.fsize > 0) : (fno.fsize == expected_size);
+}
+
+bool CBootMenuKernel::CopyFile(const char *src_path, const char *dst_path) {
+  FIL fin, fout;
+  if (f_open(&fin, src_path, FA_READ) != FR_OK) {
+    return false;
+  }
+  if (f_open(&fout, dst_path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+    f_close(&fin);
+    return false;
+  }
+  uint8_t buf[2048];
+  bool ok = true;
+  for (;;) {
+    UINT br = 0;
+    if (f_read(&fin, buf, sizeof buf, &br) != FR_OK) {
+      ok = false;
+      break;
+    }
+    if (br == 0) {
+      break;
+    }
+    UINT bw = 0;
+    if (f_write(&fout, buf, br, &bw) != FR_OK || bw != br) {
+      ok = false;
+      break;
+    }
+  }
+  if (ok && f_sync(&fout) != FR_OK) {
+    ok = false;
+  }
+  f_close(&fout);
+  f_close(&fin);
+  return ok;
+}
+
+void CBootMenuKernel::ScanC64RomDir(const char *dir_path, bool drives_only) {
+  DIR dir;
+  if (f_opendir(&dir, dir_path) != FR_OK) {
+    return;
+  }
+  FILINFO fno;
+  while (f_readdir(&dir, &fno) == FR_OK && fno.fname[0] != '\0') {
+    if (fno.fattrib & AM_DIR) {
+      continue;
+    }
+    enum bm_c64_rom_slot slot = bm_c64_match_rom_slot(fno.fname, (unsigned)fno.fsize);
+    if (slot == BM_C64_ROM_NONE) {
+      continue;
+    }
+    if (drives_only && slot != BM_C64_ROM_D1541II) {
+      continue;
+    }
+    if (m_bC64RomPresent[slot]) {
+      continue;
+    }
+    char src[192], dst[96];
+    snprintf(src, sizeof src, "%s/%s", dir_path, fno.fname);
+    snprintf(dst, sizeof dst, "SD:/C64/%s", bm_c64_rom_canonical_name(slot));
+    if (CopyFile(src, dst)) {
+      m_bC64RomPresent[slot] = true;
+      mLogger.Write(FromMenu, LogNotice, "BMC64: normalized %s -> %s", src, dst);
+    }
+  }
+  f_closedir(&dir);
+}
+
+void CBootMenuKernel::PrepareC64Roms(void) {
+  // BMC64 uses SD:/tmp for scratch data; create if missing.
+  f_mkdir("SD:/tmp");
+  f_mkdir("SD:/C64");
+
+  for (int i = 0; i < BM_C64_ROM_COUNT; i++) {
+    enum bm_c64_rom_slot slot = (enum bm_c64_rom_slot)i;
+    char dst[96];
+    snprintf(dst, sizeof dst, "SD:/C64/%s", bm_c64_rom_canonical_name(slot));
+    m_bC64RomPresent[i] = FileExistsWithSize(dst, bm_c64_rom_expected_size(slot));
+  }
+
+  // Auto-normalize VICE 3.x / .bin / .rom filenames in SD:/C64 and SD:/DRIVES.
+  if (!m_bC64RomPresent[BM_C64_ROM_KERNAL] ||
+      !m_bC64RomPresent[BM_C64_ROM_BASIC] ||
+      !m_bC64RomPresent[BM_C64_ROM_CHARGEN] ||
+      !m_bC64RomPresent[BM_C64_ROM_D1541II]) {
+    ScanC64RomDir("SD:/C64", false);
+  }
+  if (!m_bC64RomPresent[BM_C64_ROM_D1541II]) {
+    ScanC64RomDir("SD:/DRIVES", true);
+  }
+
+  m_bC64RomsReady = m_bC64RomPresent[BM_C64_ROM_KERNAL] &&
+                    m_bC64RomPresent[BM_C64_ROM_BASIC] &&
+                    m_bC64RomPresent[BM_C64_ROM_CHARGEN];
 }
 
 void CBootMenuKernel::LoadSettings(void) {
@@ -299,10 +409,22 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
     return false;
   }
 
+  if (target == BM_TARGET_BMC64) {
+    PrepareC64Roms();
+    if (!m_bC64RomsReady) {
+      char missing[64] = "";
+      if (!m_bC64RomPresent[BM_C64_ROM_KERNAL])  strcat(missing, " kernal");
+      if (!m_bC64RomPresent[BM_C64_ROM_BASIC])   strcat(missing, " basic");
+      if (!m_bC64RomPresent[BM_C64_ROM_CHARGEN]) strcat(missing, " chargen");
+      snprintf(err_buf, err_size, "BMC64 needs SD:/C64/ ROMs:%s", missing);
+      return false;
+    }
+  }
+
   m_Settings.last_target = (int)target;
   SaveSettings();
 
-  char tryboot_text[768];
+  char tryboot_text[1024];
   int len = bm_bootmenu_format_tryboot(target, tryboot_text, sizeof tryboot_text);
   if (len <= 0) {
     snprintf(err_buf, err_size, "Failed to format tryboot.txt");
@@ -492,12 +614,19 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
     bool sel = (m_nSelected == i);
     int cy = 60 + i * 50;
+    const char *detail = kDetails[i];
+    const char *badge = m_bTargetReady[i] ? "[READY]" : "[MISSING]";
+    uint32_t badge_col = m_bTargetReady[i] ? kColReady : kColError;
+    if (i == BM_TARGET_BMC64 && m_bTargetReady[i] && !m_bC64RomsReady) {
+      detail = "Add kernal, basic, chargen (+ d1541II) to SD:/C64/";
+      badge = "[NO ROMS]";
+      badge_col = kColError;
+    }
     FillRect(38, cy, 564, 44, sel ? kColCardSel : kColCard);
     DrawBorder(38, cy, 564, 44, 2, sel ? kColBorderSel : kColBorder);
     DrawText(52, cy + 8, kTitles[i], sel ? kColGold : kColText, 1);
-    DrawText(52, cy + 24, kDetails[i], kColMuted, 1);
-    DrawText(522, cy + 8, m_bTargetReady[i] ? "[READY]" : "[MISSING]",
-             m_bTargetReady[i] ? kColReady : kColError, 1);
+    DrawText(52, cy + 24, detail, kColMuted, 1);
+    DrawText(522, cy + 8, badge, badge_col, 1);
   }
 
   // Row 4: Auto-Boot timer setting
@@ -767,7 +896,8 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
   static const int kTimeouts[4] = {0, 3, 5, 10};
   double start_time = (double)CTimer::GetClockTicks64() / CLOCKHZ;
   bool auto_active = (m_Settings.timeout_seconds > 0 &&
-                      m_bTargetReady[m_Settings.last_target]);
+                      m_bTargetReady[m_Settings.last_target] &&
+                      (m_Settings.last_target != BM_TARGET_BMC64 || m_bC64RomsReady));
   int last_shown_sec = -1;
   char status_msg[96] = "";
   bool status_err = false;

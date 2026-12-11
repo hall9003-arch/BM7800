@@ -82,6 +82,10 @@ private:
 
   // Storage & Tryboot
   bool FileExists(const char *path);
+  bool FileExistsWithSize(const char *path, unsigned expected_size);
+  bool CopyFile(const char *src_path, const char *dst_path);
+  void ScanC64RomDir(const char *dir_path, bool drives_only);
+  void PrepareC64Roms(void);
   void LoadSettings(void);
   bool SaveSettings(void);
   bool LaunchTarget(enum bm_boot_target target, char *err_buf, size_t err_size);
@@ -143,6 +147,8 @@ private:
 
   struct bm_bootmenu_settings m_Settings;
   bool m_bTargetReady[BM_TARGET_COUNT];
+  bool m_bC64RomPresent[BM_C64_ROM_COUNT];
+  bool m_bC64RomsReady;
   int m_nSelected; // 0..3 = systems, 4 = AutoBoot timer, 5 = Shut Down
   volatile bool m_bPowerOffRequested;
 

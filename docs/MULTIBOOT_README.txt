@@ -26,8 +26,11 @@ Per-System Subdirectory Layout
     /atari800/states/      Save states
 
 - Commodore 64 (BMC64):
-    /C64/                  C64 system ROMs (kernal, basic, chargen) + keymaps
-    /DRIVES/               Commodore drive ROMs (d1541II, dos1541, etc.)
+    /C64/                  REQUIRED: kernal (8K), basic (8K), chargen (4K)
+                           RECOMMENDED: d1541II (16K, for 1541-II disk drive)
+                           (VICE 3.x names like kernal-901227-03.bin are
+                            auto-normalized by the Boot Menu on startup!)
+    /DRIVES/               Optional Commodore drive ROMs (d1541II, dos1541, etc.)
     /disks/C64/            Disk images (.d64 .g64 .d71 .d81)
     /carts/C64/            Cartridges (.crt .bin)
     /tapes/C64/            Tape images (.tap .t64)

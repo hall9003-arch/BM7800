@@ -20,6 +20,7 @@
 
 #include "bootmenu_config.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -184,6 +185,8 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 	             "kernel_address=0x80000\r\n"
 	             "kernel=%s\r\n"
 	             "armstub=armstub8-rpi4.bin\r\n"
+	             "hdmi_group:1=1\r\n"
+	             "hdmi_mode:1=4\r\n"
 	             "\r\n"
 	             "[pi5]\r\n"
 	             "arm_64bit=1\r\n"
@@ -193,8 +196,124 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 	             "framebuffer_ignore_alpha=1\r\n"
 	             "\r\n"
 	             "[all]\r\n"
-	             "cmdline=%s\r\n"
-	             "include config-common.txt\r\n",
+	             "disable_overscan=1\r\n"
+	             "sdtv_mode=16\r\n"
+	             "hdmi_group=1\r\n"
+	             "hdmi_mode=4\r\n"
+	             "gpu_mem=64\r\n"
+	             "disable_splash=1\r\n"
+	             "boot_delay=0\r\n"
+	             "cmdline=%s\r\n",
 	             label, pi4_kernel, pi5_kernel, cmdline);
 	return (n > 0 && (size_t)n < out_size) ? n : -1;
+}
+
+const char *bm_c64_rom_canonical_name(enum bm_c64_rom_slot slot)
+{
+	switch (slot) {
+	case BM_C64_ROM_KERNAL:  return "kernal";
+	case BM_C64_ROM_BASIC:   return "basic";
+	case BM_C64_ROM_CHARGEN: return "chargen";
+	case BM_C64_ROM_D1541II: return "d1541II";
+	default:                 return "";
+	}
+}
+
+unsigned bm_c64_rom_expected_size(enum bm_c64_rom_slot slot)
+{
+	switch (slot) {
+	case BM_C64_ROM_KERNAL:  return 8192u;
+	case BM_C64_ROM_BASIC:   return 8192u;
+	case BM_C64_ROM_CHARGEN: return 4096u;
+	case BM_C64_ROM_D1541II: return 16384u;
+	default:                 return 0u;
+	}
+}
+
+static int str_has_suffix_ci(const char *s, const char *suffix)
+{
+	size_t slen = strlen(s);
+	size_t suflen = strlen(suffix);
+	if (slen < suflen)
+		return 0;
+	return strcmp(s + slen - suflen, suffix) == 0;
+}
+
+static int str_starts_with(const char *s, const char *prefix)
+{
+	return strncmp(s, prefix, strlen(prefix)) == 0;
+}
+
+enum bm_c64_rom_slot bm_c64_match_rom_slot(const char *filename, unsigned file_size)
+{
+	char lower[128];
+	size_t i;
+
+	if (!filename || filename[0] == '\0' || filename[0] == '.')
+		return BM_C64_ROM_NONE;
+
+	for (i = 0; filename[i] && i + 1 < sizeof(lower); i++)
+		lower[i] = (char)tolower((unsigned char)filename[i]);
+	lower[i] = '\0';
+
+	/* Ignore text/keymap/doc files regardless of name. */
+	if (str_has_suffix_ci(lower, ".txt") ||
+	    str_has_suffix_ci(lower, ".vkm") ||
+	    str_has_suffix_ci(lower, ".md")  ||
+	    str_has_suffix_ci(lower, ".ini"))
+		return BM_C64_ROM_NONE;
+
+	if (file_size == 8192u) {
+		if (strcmp(lower, "kernal") == 0 ||
+		    strcmp(lower, "kernal64") == 0 ||
+		    strcmp(lower, "kernal.bin") == 0 ||
+		    strcmp(lower, "kernal.rom") == 0 ||
+		    str_starts_with(lower, "kernal-") ||
+		    str_starts_with(lower, "kernal.") ||
+		    str_starts_with(lower, "kernal_") ||
+		    strstr(lower, "901227") != NULL ||
+		    (strstr(lower, "jiffydos") != NULL && strstr(lower, "c64") != NULL))
+			return BM_C64_ROM_KERNAL;
+
+		if (strcmp(lower, "basic") == 0 ||
+		    strcmp(lower, "basic64") == 0 ||
+		    strcmp(lower, "basic.bin") == 0 ||
+		    strcmp(lower, "basic.rom") == 0 ||
+		    str_starts_with(lower, "basic-") ||
+		    str_starts_with(lower, "basic.") ||
+		    str_starts_with(lower, "basic_") ||
+		    strstr(lower, "901226") != NULL)
+			return BM_C64_ROM_BASIC;
+	}
+
+	if (file_size == 4096u) {
+		if (strcmp(lower, "chargen") == 0 ||
+		    strcmp(lower, "charg64") == 0 ||
+		    strcmp(lower, "chargen.bin") == 0 ||
+		    strcmp(lower, "chargen.rom") == 0 ||
+		    str_starts_with(lower, "chargen-") ||
+		    str_starts_with(lower, "chargen.") ||
+		    str_starts_with(lower, "chargen_") ||
+		    str_starts_with(lower, "characters-") ||
+		    str_starts_with(lower, "characters.") ||
+		    str_starts_with(lower, "characters_") ||
+		    strstr(lower, "901225") != NULL)
+			return BM_C64_ROM_CHARGEN;
+	}
+
+	if (file_size == 16384u) {
+		if (strcmp(lower, "d1541ii") == 0 ||
+		    strcmp(lower, "dos1541ii") == 0 ||
+		    strcmp(lower, "dos1541") == 0 ||
+		    str_starts_with(lower, "d1541ii") ||
+		    str_starts_with(lower, "dos1541ii") ||
+		    str_starts_with(lower, "dos1541") ||
+		    str_starts_with(lower, "1541-ii") ||
+		    str_starts_with(lower, "1541ii") ||
+		    strstr(lower, "251968") != NULL ||
+		    strstr(lower, "325302") != NULL)
+			return BM_C64_ROM_D1541II;
+	}
+
+	return BM_C64_ROM_NONE;
 }

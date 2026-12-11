@@ -6,12 +6,18 @@
 # Retro Bare-Metal Boot Menu below. Selecting an emulator writes a one-shot
 # tryboot.txt and triggers a clean hardware reboot into that emulator.
 #
+# Note: HDMI video settings are kept directly in this file (not via include)
+# because BMC64's Pi 4/5 board driver parses /config.txt directly for
+# hdmi_group and hdmi_mode to select 720p vs 1080p.
+#
 
 [pi4]
 arm_64bit=1
 kernel_address=0x80000
 kernel=bootmenu-rpi4.img
 armstub=armstub8-rpi4.bin
+hdmi_group:1=1
+hdmi_mode:1=4
 
 [pi5]
 arm_64bit=1
@@ -21,5 +27,21 @@ framebuffer_depth=32
 framebuffer_ignore_alpha=1
 
 [all]
+disable_overscan=1
+sdtv_mode=16
+hdmi_group=1
+hdmi_mode=4
+gpu_mem=64
+disable_splash=1
+boot_delay=0
 cmdline=cmdline.txt
-include config-common.txt
+
+# Other useful HDMI modes (hdmi_group=1):
+#   hdmi_mode=4   720p  60 Hz (NTSC)    hdmi_mode=19  720p  50 Hz (PAL)
+#   hdmi_mode=16  1080p 60 Hz (NTSC)    hdmi_mode=31  1080p 50 Hz (PAL)
+
+# Uncomment if you get no picture
+#hdmi_safe=1
+
+# Uncomment to force HDMI audio on DVI-compatible monitors
+#hdmi_drive=2

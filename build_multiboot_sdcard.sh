@@ -180,7 +180,7 @@ done
 cp "$C64_ROOT/kernel8.img"     "$OUT_DIR/bmc64-rpi4.img"
 cp "$C64_ROOT/kernel_2712.img" "$OUT_DIR/bmc64-rpi5.img"
 [ -f "$C64_ROOT/machines.txt" ] && cp "$C64_ROOT/machines.txt" "$OUT_DIR/"
-for item in C64 DRIVES prg
+for item in C64 DRIVES prg tmp
 do
     if [ -e "$C64_ROOT/$item" ]
     then
@@ -189,6 +189,7 @@ do
         mkdir -p "$OUT_DIR/$item"
     fi
 done
+cp "$SRC_DIR/docs/C64_ROMS_README.txt" "$OUT_DIR/C64/README.txt"
 for item in disks carts tapes snapshots
 do
     mkdir -p "$OUT_DIR/$item/C64"
@@ -221,7 +222,6 @@ cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 cp "$BOOTMENU_DIR/bootmenu-rpi4.img" "$OUT_DIR/bootmenu-rpi4.img"
 cp "$BOOTMENU_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
 cp "$SRC_DIR/sdcard/multiboot/config.txt"           "$OUT_DIR/config.txt"
-cp "$SRC_DIR/sdcard/multiboot/config-common.txt"    "$OUT_DIR/config-common.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline.txt"          "$OUT_DIR/cmdline.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"   "$OUT_DIR/cmdline-bm7800.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bma800xl.txt" "$OUT_DIR/cmdline-bma800xl.txt"
@@ -251,19 +251,20 @@ REQUIRED=(
     "bcm2712-rpi-500.dtb"
     "overlays/bcm2712d0.dtbo"
     "config.txt"
-    "config-common.txt"
     "cmdline.txt"
     "cmdline-bm7800.txt"
     "cmdline-bma800xl.txt"
     "cmdline-bmc64.txt"
     "cmdline-bmcoleco.txt"
     "README.txt"
+    "tmp"
     "atari7800/roms/README.txt"
     "atari7800/bios/README.txt"
     "atari7800/states/README.txt"
     "atari800/disks/README.txt"
     "atari800/carts/README.txt"
     "C64/PUT_ROMS_HERE"
+    "C64/README.txt"
     "disks/C64/README.txt"
     "carts/C64/README.txt"
     "tapes/C64/README.txt"
@@ -281,7 +282,7 @@ do
     then
         echo "Missing in multiboot SD card: $f" >&2
         problems=1
-    elif [[ "$f" != *PUT_ROMS_HERE ]] && [ ! -s "$OUT_DIR/$f" ]
+    elif [ ! -d "$OUT_DIR/$f" ] && [[ "$f" != *PUT_ROMS_HERE ]] && [ ! -s "$OUT_DIR/$f" ]
     then
         echo "Empty in multiboot SD card: $f" >&2
         problems=1

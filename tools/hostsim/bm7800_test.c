@@ -223,7 +223,7 @@ static void test_bootmenu_config_and_tryboot(void)
 {
 	struct bm_bootmenu_settings s;
 	char cfg[256];
-	char tb[768];
+	char tb[1024];
 
 	bm_bootmenu_defaults(&s);
 	assert(s.last_target == BM_TARGET_BM7800);
@@ -262,7 +262,12 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bm7800-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bm7800-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm7800.txt") != NULL);
-	assert(strstr(tb, "include config-common.txt") != NULL);
+	assert(strstr(tb, "hdmi_group=1") != NULL);
+	assert(strstr(tb, "hdmi_mode=4") != NULL);
+	assert(strstr(tb, "hdmi_group:1=1") != NULL);
+	assert(strstr(tb, "hdmi_mode:1=4") != NULL);
+	assert(strstr(tb, "sdtv_mode=16") != NULL);
+	assert(strstr(tb, "include config-common.txt") == NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMA800XL, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "kernel=bma800xl-rpi4.img") != NULL);
@@ -273,11 +278,32 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bmc64-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bmc64-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmc64.txt") != NULL);
+	assert(strstr(tb, "hdmi_group=1") != NULL);
+	assert(strstr(tb, "hdmi_mode=4") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMCOLECO, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "kernel=bmcoleco-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bmcoleco-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmcoleco.txt") != NULL);
+
+	/* C64 ROM filename + size matching (canonical & VICE 3.x names) */
+	assert(bm_c64_match_rom_slot("kernal", 8192) == BM_C64_ROM_KERNAL);
+	assert(bm_c64_match_rom_slot("kernal-901227-03.bin", 8192) == BM_C64_ROM_KERNAL);
+	assert(bm_c64_match_rom_slot("KERNAL.ROM", 8192) == BM_C64_ROM_KERNAL);
+	assert(bm_c64_match_rom_slot("basic", 8192) == BM_C64_ROM_BASIC);
+	assert(bm_c64_match_rom_slot("basic-901226-01.bin", 8192) == BM_C64_ROM_BASIC);
+	assert(bm_c64_match_rom_slot("chargen", 4096) == BM_C64_ROM_CHARGEN);
+	assert(bm_c64_match_rom_slot("chargen-901225-01.bin", 4096) == BM_C64_ROM_CHARGEN);
+	assert(bm_c64_match_rom_slot("characters.901225-01.bin", 4096) == BM_C64_ROM_CHARGEN);
+	assert(bm_c64_match_rom_slot("d1541II", 16384) == BM_C64_ROM_D1541II);
+	assert(bm_c64_match_rom_slot("dos1541ii-251968-03.bin", 16384) == BM_C64_ROM_D1541II);
+	assert(bm_c64_match_rom_slot("dos1541-325302-01+901229-05.bin", 16384) == BM_C64_ROM_D1541II);
+	/* Reject wrong sizes and non-ROM files */
+	assert(bm_c64_match_rom_slot("kernal", 4096) == BM_C64_ROM_NONE);
+	assert(bm_c64_match_rom_slot("chargen", 8192) == BM_C64_ROM_NONE);
+	assert(bm_c64_match_rom_slot("kernal.txt", 8192) == BM_C64_ROM_NONE);
+	assert(bm_c64_match_rom_slot("rpi_sym.vkm", 8192) == BM_C64_ROM_NONE);
+	assert(bm_c64_match_rom_slot("PUT_ROMS_HERE", 0) == BM_C64_ROM_NONE);
 
 	printf("PASS: test_bootmenu_config_and_tryboot\n");
 }

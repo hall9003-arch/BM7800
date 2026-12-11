@@ -59,6 +59,27 @@ const char *bm_bootmenu_kernel_file(enum bm_boot_target target, int raspi);
 /* Returns a short display name for TARGET (e.g. "BM7800", "BMC64"). */
 const char *bm_bootmenu_target_name(enum bm_boot_target target);
 
+/* Required / recommended C64 system ROM slots for BMC64 (SD:/C64/). */
+enum bm_c64_rom_slot {
+	BM_C64_ROM_NONE    = -1,
+	BM_C64_ROM_KERNAL  = 0,  /* 8192 bytes  -> SD:/C64/kernal */
+	BM_C64_ROM_BASIC   = 1,  /* 8192 bytes  -> SD:/C64/basic */
+	BM_C64_ROM_CHARGEN = 2,  /* 4096 bytes  -> SD:/C64/chargen */
+	BM_C64_ROM_D1541II = 3,  /* 16384 bytes -> SD:/C64/d1541II */
+	BM_C64_ROM_COUNT   = 4
+};
+
+/* Matches a candidate ROM filename + exact byte size against BMC64's expected
+ * C64 system/drive ROMs (handles both canonical names and VICE 3.x / .bin /
+ * .rom names). Returns BM_C64_ROM_NONE if not a recognized ROM. */
+enum bm_c64_rom_slot bm_c64_match_rom_slot(const char *filename, unsigned file_size);
+
+/* Canonical filename expected by BMC64 inside SD:/C64/. */
+const char *bm_c64_rom_canonical_name(enum bm_c64_rom_slot slot);
+
+/* Exact byte size expected for SLOT, or 0 if invalid. */
+unsigned bm_c64_rom_expected_size(enum bm_c64_rom_slot slot);
+
 #ifdef __cplusplus
 }
 #endif

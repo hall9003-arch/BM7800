@@ -58,7 +58,7 @@ Combine **4 bare-metal retro emulators** onto a single Raspberry Pi 4 & Pi 5 FAT
 
 1. **Atari 7800 ProSystem (`BM7800`)** — ProSystem + BupChip (`bm7800-rpi4/5.img`) -> `/atari7800/{bios,roms,states}`
 2. **Atari 800XL / XE / 5200 (`[BMA800XL](https://github.com/aminch/bma800xl)`)** — atari800 + AltirraOS (`bma800xl-rpi4/5.img`, configured with `root=/atari800`) -> `/atari800/{ROM,disks,programs,carts,tapes,states}`
-3. **Commodore 64 (`[BMC64](https://github.com/randyrossi/bmc64)`)** — VICE bare-metal (`bmc64-rpi4/5.img`) -> `/C64/`, `/DRIVES/`, `/disks/C64/`, `/carts/C64/`, `/tapes/C64/`, `/prg/`, `/snapshots/C64/`
+3. **Commodore 64 (`[BMC64](https://github.com/randyrossi/bmc64)`)** — VICE bare-metal (`bmc64-rpi4/5.img`) -> `/C64/` (requires `kernal`, `basic`, `chargen`, and recommended `d1541II`; VICE 3.x `.bin` names are auto-normalized by the Boot Menu), `/DRIVES/`, `/disks/C64/`, `/carts/C64/`, `/tapes/C64/`, `/prg/`, `/snapshots/C64/`
 4. **ColecoVision (`BMColeco`)** — **[Gearcoleco](https://github.com/drhelius/Gearcoleco)** Z80 + TMS9918A/F18A + SN76489/SGM (`bmcoleco-rpi4/5.img`) with KMS exact refresh lock, V3D CRT shaders, virtual keypad, and USB mouse spinner -> `/coleco/{bios,roms,states}`
 
 - Normal power-on boots `bootmenu-rpi4.img` (Pi 4) or `bootmenu-rpi5.img` (Pi 5).
