@@ -32,32 +32,7 @@ else
 TARGET ?= bmfbneo-rpi5
 endif
 
-# Configure FBNeo's Makefile.common for bare-metal static integration.
-MAIN_FBNEO_DIR     := third_party/fbneo/src
-platform           := unix
-STATIC_LINKING     := 0
-EXTERNAL_ZLIB      := 0
-INCLUDE_7Z_SUPPORT := 1
-INCLUDE_CHD_SUPPORT := 0
-USE_CYCLONE        := 0
-HAVE_NEON          := 0
-HAVE_UWP           := 0
-SUPPORT_LARGE_FILES := 1
-AUTOGEN_DATS       := 0
-
-include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.common
-include src/fbneo/fbneo_arcade.mk
-
-# Clear host-oriented flags appended by FBNeo's Makefile.common so Circle's
-# Rules.mk defines recursive CFLAGS/CPPFLAGS that see CIRCLE_STDLIB_INCLUDES.
-undefine CFLAGS
-undefine CXXFLAGS
-
 BUILD := build/fbneo
-FBNEO_C_OBJS   := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
-FBNEO_CXX_OBJS := $(patsubst $(MAIN_FBNEO_DIR)/%.cpp,$(BUILD)/fbn/%.o,$(SOURCES_CXX))
-FBNEO_LIB      := $(BUILD)/libfbneo.a
-FBNEO_GEN_STAMP := $(FBNEO_GENERATED_DIR)/.bmfbneo_arcade_gen
 
 .DEFAULT_GOAL :=
 
@@ -101,7 +76,36 @@ EMU_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
 CFLAGS   += $(EMU_DEFINES)
 CPPFLAGS += $(EMU_DEFINES)
 
-FBNEO_INCFLAGS := $(foreach dir,$(INCLUDE_DIRS),-I $(dir))
+# Snapshot fully-resolved Circle/circle-stdlib flags before including FBNeo's
+# Makefile.common (which appends host-style -std=gnu99/-std=gnu++98 to CFLAGS).
+CIRCLE_CFLAGS_SNAP   := $(CFLAGS)
+CIRCLE_CPPFLAGS_SNAP := $(CPPFLAGS)
+
+# Configure FBNeo's Makefile.common for bare-metal static integration.
+MAIN_FBNEO_DIR      := third_party/fbneo/src
+platform            := unix
+STATIC_LINKING      := 0
+EXTERNAL_ZLIB       := 0
+INCLUDE_7Z_SUPPORT  := 1
+INCLUDE_CHD_SUPPORT := 0
+USE_CYCLONE         := 0
+HAVE_NEON           := 0
+HAVE_UWP            := 0
+SUPPORT_LARGE_FILES := 1
+AUTOGEN_DATS        := 0
+
+include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.common
+include src/fbneo/fbneo_arcade.mk
+
+# Restore Circle's clean flags for our own C/C++ files.
+CFLAGS   := $(CIRCLE_CFLAGS_SNAP)
+CPPFLAGS := $(CIRCLE_CPPFLAGS_SNAP)
+
+FBNEO_C_OBJS    := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
+FBNEO_CXX_OBJS  := $(patsubst $(MAIN_FBNEO_DIR)/%.cpp,$(BUILD)/fbn/%.o,$(SOURCES_CXX))
+FBNEO_LIB       := $(BUILD)/libfbneo.a
+FBNEO_GEN_STAMP := $(FBNEO_GENERATED_DIR)/.bmfbneo_arcade_gen
+FBNEO_INCFLAGS  := $(foreach dir,$(INCLUDE_DIRS),-I $(dir))
 
 # Port files include libretro.h from FBNeo's libretro-common.
 src/fbneo/%.o src/fbneo/%.d: CPPFLAGS += -I src/fbneo -I $(LIBRETRO_COMM_DIR)/include
@@ -140,8 +144,6 @@ $(FBNEO_GEN_STAMP):
 	@touch $@
 
 # ---- FBNeo core C & C++ compilation into build/fbneo/libfbneo.a -----------
-# Strip Circle's -Werror / strict flags and use FBNeo's proven flags +
-# -ffunction-sections -fdata-sections so --gc-sections keeps the kernel lean.
 FBNEO_COMMON_DEFINES := -D__LIBRETRO__ -DLSB_FIRST -DUSE_SPEEDHACKS -DNDEBUG \
 	-DHAVE_UNISTD_H -D_FILE_OFFSET_BITS=64 \
 	-DINCLUDE_7Z_SUPPORT -DZ7_PPMD_SUPPORT -DZ7_ST \
@@ -156,9 +158,8 @@ FBNEO_CXX_FLAGS = $(FBNEO_INCFLAGS) $(FBNEO_COMMON_DEFINES) \
 	-O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -fomit-frame-pointer \
 	-ffast-math -frounding-math -fno-rtti -fno-exceptions -fpermissive -w -std=gnu++98
 
-# Filter out -std=c++* from Circle's CPPFLAGS so FBNeo compiles with -std=gnu++98 cleanly.
-FBNEO_BASE_CFLAGS   = $(filter-out -std=% -Wall -Wextra -Werror,$(CFLAGS))
-FBNEO_BASE_CPPFLAGS = $(filter-out -std=% -Wall -Wextra -Werror,$(CPPFLAGS))
+FBNEO_BASE_CFLAGS   := $(filter-out -std=% -Wall -Wextra -Werror,$(CIRCLE_CFLAGS_SNAP))
+FBNEO_BASE_CPPFLAGS := $(filter-out -std=% -Wall -Wextra -Werror,$(CIRCLE_CPPFLAGS_SNAP))
 
 $(M68K_CPU_DIR)/m68kops.c: $(FBNEO_GEN_STAMP)
 	@:
