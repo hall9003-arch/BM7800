@@ -123,7 +123,7 @@ make -j"$(nproc)"
 echo "=============================================================="
 echo "BUILD BOOT MENU (${BOOTMENU}.img)"
 echo "=============================================================="
-make -f Makefile.bootmenu TARGET="$BOOTMENU" clean >/dev/null
+rm -f src/bootmenu/*.o src/bootmenu/*.d "${BOOTMENU}.img" "${BOOTMENU}.elf" "${BOOTMENU}.lst" "${BOOTMENU}.map"
 make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
 echo
 echo "Built $KERNEL and ${BOOTMENU}.img for $BOARD"
