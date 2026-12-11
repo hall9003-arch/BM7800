@@ -100,6 +100,27 @@ static double toast_until = 0.0;
 static int pulse_index = -1;
 static int pulse_frames = 0;
 
+/* Power/reboot request from core 0 (e.g. Pi 5 physical power button in src/pi45/board.cpp). */
+static volatile int request_power = -1; /* 0 = reboot, 1 = power off */
+
+void bma_request_power(int power_off)
+{
+	request_power = power_off ? 1 : 0;
+}
+
+static void handle_power_request(void)
+{
+	if (request_power >= 0) {
+		int power_off = request_power;
+		request_power = -1;
+		bm7800_save_config();
+		if (power_off)
+			host_power_off();
+		else
+			host_reboot();
+	}
+}
+
 /* ---- Helpers ------------------------------------------------------------ */
 
 static int opt_bool(const char *name, int def)
@@ -730,6 +751,8 @@ void bm7800_main(void)
 	next_frame_time = host_time();
 
 	for (;;) {
+		handle_power_request();
+
 		if (bm7800_osd_is_open()) {
 			enum bm7800_nav nav = bm7800_input_poll_nav();
 			if (nav != BM_NAV_NONE)

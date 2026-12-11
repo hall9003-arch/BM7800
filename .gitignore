@@ -3,8 +3,9 @@ build/
 *.d
 *.a
 *.img
-*.elf
+/*.elf
 *.lst
 *.map
+!sdcard/firmware/*.elf
 third_party/circle-stdlib/
 !third_party/circle-stdlib/.gitkeep
