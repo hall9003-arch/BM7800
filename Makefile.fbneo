@@ -101,6 +101,10 @@ include src/fbneo/fbneo_arcade.mk
 CFLAGS   := $(CIRCLE_CFLAGS_SNAP)
 CPPFLAGS := $(CIRCLE_CPPFLAGS_SNAP)
 
+# Exclude libretro-common/features/features_cpu.c (provided natively via
+# Circle's hardware timer in src/fbneo/compat.c).
+SOURCES_C := $(filter-out $(LIBRETRO_COMM_DIR)/features/features_cpu.c,$(SOURCES_C))
+
 FBNEO_C_OBJS    := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
 FBNEO_CXX_OBJS  := $(patsubst $(MAIN_FBNEO_DIR)/%.cpp,$(BUILD)/fbn/%.o,$(SOURCES_CXX))
 FBNEO_LIB       := $(BUILD)/libfbneo.a

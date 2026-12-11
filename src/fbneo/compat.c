@@ -13,6 +13,51 @@
 #include <time.h>
 
 #include "../host.h"
+#include "libretro.h"
+
+/* Bare-metal libretro-common features_cpu implementations (replaces
+ * libretro-common/features/features_cpu.c which expects POSIX/OS timers). */
+
+retro_time_t cpu_features_get_time_usec(void)
+{
+	return (retro_time_t)(host_time() * 1000000.0);
+}
+
+retro_perf_tick_t cpu_features_get_perf_counter(void)
+{
+	return (retro_perf_tick_t)(host_time() * 1000000.0);
+}
+
+uint64_t cpu_features_get(void)
+{
+	return RETRO_SIMD_NEON | RETRO_SIMD_ASIMD;
+}
+
+unsigned cpu_features_get_core_amount(void)
+{
+	return 4;
+}
+
+void cpu_features_get_model_name(char *name, int len)
+{
+	if (name && len > 0)
+		snprintf(name, (size_t)len, "Raspberry Pi ARMv8");
+}
+
+__attribute__((weak))
+int nanosleep(const struct timespec *req, struct timespec *rem)
+{
+	(void)rem;
+	if (!req) {
+		errno = EINVAL;
+		return -1;
+	}
+	uint64_t us = (uint64_t)req->tv_sec * 1000000ULL +
+	              (uint64_t)(req->tv_nsec / 1000L);
+	if (us > 0)
+		host_sleep_us((unsigned)us);
+	return 0;
+}
 
 __attribute__((weak))
 int ftruncate(int fd, off_t length)
