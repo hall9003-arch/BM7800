@@ -5,7 +5,7 @@
 # build/sdcard-multiboot/:
 #   1. Atari 7800 ProSystem   (BM7800)    -> /atari7800/{bios,roms,states}
 #   2. Atari 800XL / XE/5200  (BMA800XL)  -> /atari800/{ROM,disks,programs,carts,tapes,states}
-#   3. Commodore 64           (BMC64)     -> /C64/, /DRIVES/, /disks/C64/, /carts/C64/, /tapes/C64/, /prg/, /snapshots/C64/
+#   3. Commodore 64           (BMC64)     -> /C64/{bios,disks,carts,tapes,prg,snapshots}
 #   4. ColecoVision           (BMColeco)  -> /coleco/{bios,roms,states}
 #
 # Usage:
@@ -175,34 +175,39 @@ do
     fi
 done
 
-# 4. System 3: Commodore 64 (BMC64) -> native BMC64 subdirectories
-#    (VICE/BMC64 expects system ROMs in /C64/ & /DRIVES/ and media in /disks/C64/, /carts/C64/, /tapes/C64/, /prg/, /snapshots/C64/)
+# 4. System 3: Commodore 64 (BMC64) -> unified /C64/{bios,disks,carts,tapes,prg,snapshots}
+#    (settings.txt sets dir_convention=1 so BMC64 natively browses /C64/<dir>;
+#     the Boot Menu automatically syncs BIOS/drive ROMs from /C64/bios/ into /C64/.)
 cp "$C64_ROOT/kernel8.img"     "$OUT_DIR/bmc64-rpi4.img"
 cp "$C64_ROOT/kernel_2712.img" "$OUT_DIR/bmc64-rpi5.img"
 [ -f "$C64_ROOT/machines.txt" ] && cp "$C64_ROOT/machines.txt" "$OUT_DIR/"
-for item in C64 DRIVES prg tmp
-do
-    if [ -e "$C64_ROOT/$item" ]
-    then
-        cp -r "$C64_ROOT/$item" "$OUT_DIR/"
-    else
-        mkdir -p "$OUT_DIR/$item"
-    fi
-done
-cp "$SRC_DIR/docs/C64_ROMS_README.txt" "$OUT_DIR/C64/README.txt"
+cp "$SRC_DIR/sdcard/multiboot/settings.txt" "$OUT_DIR/settings.txt"
+mkdir -p "$OUT_DIR/C64" "$OUT_DIR/tmp"
+if [ -d "$C64_ROOT/C64" ]
+then
+    cp -r "$C64_ROOT/C64/." "$OUT_DIR/C64/"
+fi
+rm -f "$OUT_DIR/C64/PUT_ROMS_HERE"
+mkdir -p "$OUT_DIR/C64/bios" "$OUT_DIR/C64/disks" "$OUT_DIR/C64/carts" \
+         "$OUT_DIR/C64/tapes" "$OUT_DIR/C64/prg" "$OUT_DIR/C64/snapshots"
 for item in disks carts tapes snapshots
 do
-    mkdir -p "$OUT_DIR/$item/C64"
     if [ -d "$C64_ROOT/$item/C64" ]
     then
-        cp -r "$C64_ROOT/$item/C64/." "$OUT_DIR/$item/C64/"
+        cp -r "$C64_ROOT/$item/C64/." "$OUT_DIR/C64/$item/"
     fi
 done
-printf '%s\r\n' "Place Commodore 64 disk images here: .d64 .g64 .d71 .d81" > "$OUT_DIR/disks/C64/README.txt"
-printf '%s\r\n' "Place Commodore 64 cartridge images here: .crt .bin" > "$OUT_DIR/carts/C64/README.txt"
-printf '%s\r\n' "Place Commodore 64 tape images here: .tap .t64" > "$OUT_DIR/tapes/C64/README.txt"
-printf '%s\r\n' "Place Commodore 64 program files here: .prg .p00" > "$OUT_DIR/prg/README.txt"
-printf '%s\r\n' "BMC64 snapshots are stored here." > "$OUT_DIR/snapshots/C64/README.txt"
+if [ -d "$C64_ROOT/prg" ]
+then
+    cp -r "$C64_ROOT/prg/." "$OUT_DIR/C64/prg/"
+fi
+cp "$SRC_DIR/docs/C64_ROMS_README.txt" "$OUT_DIR/C64/bios/README.txt"
+cp "$SRC_DIR/docs/C64_ROMS_README.txt" "$OUT_DIR/C64/README.txt"
+printf '%s\r\n' "Place Commodore 64 disk images (.d64 .g64 .d71 .d81) and .prg files here." > "$OUT_DIR/C64/disks/README.txt"
+printf '%s\r\n' "Place Commodore 64 cartridge images here: .crt .bin" > "$OUT_DIR/C64/carts/README.txt"
+printf '%s\r\n' "Place Commodore 64 tape images here: .tap .t64" > "$OUT_DIR/C64/tapes/README.txt"
+printf '%s\r\n' "Place Commodore 64 program files here: .prg .p00" > "$OUT_DIR/C64/prg/README.txt"
+printf '%s\r\n' "BMC64 snapshots are stored here." > "$OUT_DIR/C64/snapshots/README.txt"
 
 # 5. System 4: ColecoVision (BMColeco / Gearcoleco) -> /coleco/{bios,roms,states}
 cp "$COLECO_DIR/bmcoleco-rpi4.img" "$OUT_DIR/bmcoleco-rpi4.img"
@@ -256,6 +261,7 @@ REQUIRED=(
     "cmdline-bma800xl.txt"
     "cmdline-bmc64.txt"
     "cmdline-bmcoleco.txt"
+    "settings.txt"
     "README.txt"
     "tmp"
     "atari7800/roms/README.txt"
@@ -263,12 +269,14 @@ REQUIRED=(
     "atari7800/states/README.txt"
     "atari800/disks/README.txt"
     "atari800/carts/README.txt"
-    "C64/PUT_ROMS_HERE"
+    "C64/bootstat.txt"
     "C64/README.txt"
-    "disks/C64/README.txt"
-    "carts/C64/README.txt"
-    "tapes/C64/README.txt"
-    "prg/README.txt"
+    "C64/bios/README.txt"
+    "C64/disks/README.txt"
+    "C64/carts/README.txt"
+    "C64/tapes/README.txt"
+    "C64/prg/README.txt"
+    "C64/snapshots/README.txt"
     "coleco/roms/README.txt"
     "coleco/bios/README.txt"
     "coleco/states/README.txt"

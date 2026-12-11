@@ -25,17 +25,16 @@ Per-System Subdirectory Layout
     /atari800/tapes/       Cassette images (.cas)
     /atari800/states/      Save states
 
-- Commodore 64 (BMC64):
-    /C64/                  REQUIRED: kernal (8K), basic (8K), chargen (4K)
+- Commodore 64 (BMC64, configured via settings.txt dir_convention=1):
+    /C64/bios/             REQUIRED: kernal (8K), basic (8K), chargen (4K)
                            RECOMMENDED: d1541II (16K, for 1541-II disk drive)
                            (VICE 3.x names like kernal-901227-03.bin are
-                            auto-normalized by the Boot Menu on startup!)
-    /DRIVES/               Optional Commodore drive ROMs (d1541II, dos1541, etc.)
-    /disks/C64/            Disk images (.d64 .g64 .d71 .d81)
-    /carts/C64/            Cartridges (.crt .bin)
-    /tapes/C64/            Tape images (.tap .t64)
-    /prg/                  Program files (.prg .p00)
-    /snapshots/C64/        Snapshots
+                            auto-synced by the Boot Menu into /C64/!)
+    /C64/disks/            Disk images (.d64 .g64 .d71 .d81) & .prg
+    /C64/carts/            Cartridges (.crt .bin)
+    /C64/tapes/            Tape images (.tap .t64)
+    /C64/prg/              Program files (.prg .p00)
+    /C64/snapshots/        Snapshots
 
 - ColecoVision (BMColeco / Gearcoleco):
     /coleco/bios/          REQUIRED: 8 KB coleco.rom BIOS dump

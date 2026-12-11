@@ -83,8 +83,9 @@ private:
   // Storage & Tryboot
   bool FileExists(const char *path);
   bool FileExistsWithSize(const char *path, unsigned expected_size);
+  bool FilesEqual(const char *path_a, const char *path_b);
   bool CopyFile(const char *src_path, const char *dst_path);
-  void ScanC64RomDir(const char *dir_path, bool drives_only);
+  void ScanC64RomDir(const char *dir_path, bool drives_only, bool sync_if_changed);
   void PrepareC64Roms(void);
   void LoadSettings(void);
   bool SaveSettings(void);

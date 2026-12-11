@@ -278,6 +278,38 @@ bool CBootMenuKernel::FileExistsWithSize(const char *path, unsigned expected_siz
   return expected_size == 0 ? (fno.fsize > 0) : (fno.fsize == expected_size);
 }
 
+bool CBootMenuKernel::FilesEqual(const char *path_a, const char *path_b) {
+  FIL fa, fb;
+  if (f_open(&fa, path_a, FA_READ) != FR_OK) {
+    return false;
+  }
+  if (f_open(&fb, path_b, FA_READ) != FR_OK) {
+    f_close(&fa);
+    return false;
+  }
+  bool same = (f_size(&fa) == f_size(&fb));
+  uint8_t ba[1024], bb[1024];
+  while (same) {
+    UINT ra = 0, rb = 0;
+    if (f_read(&fa, ba, sizeof ba, &ra) != FR_OK ||
+        f_read(&fb, bb, sizeof bb, &rb) != FR_OK ||
+        ra != rb) {
+      same = false;
+      break;
+    }
+    if (ra == 0) {
+      break;
+    }
+    if (memcmp(ba, bb, ra) != 0) {
+      same = false;
+      break;
+    }
+  }
+  f_close(&fb);
+  f_close(&fa);
+  return same;
+}
+
 bool CBootMenuKernel::CopyFile(const char *src_path, const char *dst_path) {
   FIL fin, fout;
   if (f_open(&fin, src_path, FA_READ) != FR_OK) {
@@ -312,11 +344,12 @@ bool CBootMenuKernel::CopyFile(const char *src_path, const char *dst_path) {
   return ok;
 }
 
-void CBootMenuKernel::ScanC64RomDir(const char *dir_path, bool drives_only) {
+void CBootMenuKernel::ScanC64RomDir(const char *dir_path, bool drives_only, bool sync_if_changed) {
   DIR dir;
   if (f_opendir(&dir, dir_path) != FR_OK) {
     return;
   }
+  bool synced_slot[BM_C64_ROM_COUNT] = {false, false, false, false};
   FILINFO fno;
   while (f_readdir(&dir, &fno) == FR_OK && fno.fname[0] != '\0') {
     if (fno.fattrib & AM_DIR) {
@@ -329,24 +362,34 @@ void CBootMenuKernel::ScanC64RomDir(const char *dir_path, bool drives_only) {
     if (drives_only && slot != BM_C64_ROM_D1541II) {
       continue;
     }
-    if (m_bC64RomPresent[slot]) {
+    if (sync_if_changed) {
+      if (synced_slot[slot]) {
+        continue;
+      }
+    } else if (m_bC64RomPresent[slot]) {
       continue;
     }
     char src[192], dst[96];
     snprintf(src, sizeof src, "%s/%s", dir_path, fno.fname);
     snprintf(dst, sizeof dst, "SD:/C64/%s", bm_c64_rom_canonical_name(slot));
+    if (m_bC64RomPresent[slot] && FilesEqual(src, dst)) {
+      synced_slot[slot] = true;
+      continue;
+    }
     if (CopyFile(src, dst)) {
       m_bC64RomPresent[slot] = true;
-      mLogger.Write(FromMenu, LogNotice, "BMC64: normalized %s -> %s", src, dst);
+      synced_slot[slot] = true;
+      mLogger.Write(FromMenu, LogNotice, "BMC64: synced %s -> %s", src, dst);
     }
   }
   f_closedir(&dir);
 }
 
 void CBootMenuKernel::PrepareC64Roms(void) {
-  // BMC64 uses SD:/tmp for scratch data; create if missing.
+  // Ensure BMC64 structured folders and runtime scratch directory exist.
   f_mkdir("SD:/tmp");
   f_mkdir("SD:/C64");
+  f_mkdir("SD:/C64/bios");
 
   for (int i = 0; i < BM_C64_ROM_COUNT; i++) {
     enum bm_c64_rom_slot slot = (enum bm_c64_rom_slot)i;
@@ -355,15 +398,18 @@ void CBootMenuKernel::PrepareC64Roms(void) {
     m_bC64RomPresent[i] = FileExistsWithSize(dst, bm_c64_rom_expected_size(slot));
   }
 
-  // Auto-normalize VICE 3.x / .bin / .rom filenames in SD:/C64 and SD:/DRIVES.
+  // Primary structured BIOS folder: SD:/C64/bios/ -> synced into SD:/C64/ for BMC64.
+  ScanC64RomDir("SD:/C64/bios", false, true);
+
+  // Backwards-compatible fallback: VICE-named ROMs directly in SD:/C64/ or SD:/DRIVES/.
   if (!m_bC64RomPresent[BM_C64_ROM_KERNAL] ||
       !m_bC64RomPresent[BM_C64_ROM_BASIC] ||
       !m_bC64RomPresent[BM_C64_ROM_CHARGEN] ||
       !m_bC64RomPresent[BM_C64_ROM_D1541II]) {
-    ScanC64RomDir("SD:/C64", false);
+    ScanC64RomDir("SD:/C64", false, false);
   }
   if (!m_bC64RomPresent[BM_C64_ROM_D1541II]) {
-    ScanC64RomDir("SD:/DRIVES", true);
+    ScanC64RomDir("SD:/DRIVES", true, false);
   }
 
   m_bC64RomsReady = m_bC64RomPresent[BM_C64_ROM_KERNAL] &&
@@ -416,7 +462,7 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
       if (!m_bC64RomPresent[BM_C64_ROM_KERNAL])  strcat(missing, " kernal");
       if (!m_bC64RomPresent[BM_C64_ROM_BASIC])   strcat(missing, " basic");
       if (!m_bC64RomPresent[BM_C64_ROM_CHARGEN]) strcat(missing, " chargen");
-      snprintf(err_buf, err_size, "BMC64 needs SD:/C64/ ROMs:%s", missing);
+      snprintf(err_buf, err_size, "BMC64 needs SD:/C64/bios/ ROMs:%s", missing);
       return false;
     }
   }
@@ -607,7 +653,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
       "atari800 + AltirraOS | SD:/atari800/{ROM,disks,...}",
-      "VICE Bare-Metal | SD:/C64/ /disks/C64/ /carts/C64/",
+      "VICE Bare-Metal | SD:/C64/{bios,disks,carts,tapes,prg}",
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
   };
 
@@ -618,7 +664,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
     const char *badge = m_bTargetReady[i] ? "[READY]" : "[MISSING]";
     uint32_t badge_col = m_bTargetReady[i] ? kColReady : kColError;
     if (i == BM_TARGET_BMC64 && m_bTargetReady[i] && !m_bC64RomsReady) {
-      detail = "Add kernal, basic, chargen (+ d1541II) to SD:/C64/";
+      detail = "Add kernal, basic, chargen (+ d1541II) to SD:/C64/bios/";
       badge = "[NO ROMS]";
       badge_col = kColError;
     }
