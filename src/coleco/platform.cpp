@@ -540,7 +540,7 @@ int bmcoleco_load_cart(const char *path)
 	bmcoleco_apply_palette();
 	bmcoleco_apply_video();
 
-	char msg[128];
+	char msg[160];
 	snprintf(msg, sizeof(msg), "Loaded %s [%s]", cart_display_name, cart_info_str);
 	host_log(msg);
 	bmcoleco_show_toast(cart_display_name);

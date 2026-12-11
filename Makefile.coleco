@@ -114,12 +114,10 @@ $(TARGET).img: $(GC_LIB)
 
 LIBSTDCPP := $(shell $(CPP) $(ARCH) -print-file-name=libstdc++.a)
 LIBSUPCPP := $(shell $(CPP) $(ARCH) -print-file-name=libsupc++.a)
-LIBGCC_EH := $(shell $(CPP) $(ARCH) -print-file-name=libgcc_eh.a)
 
 LIBS := $(GC_LIB) \
 	$(LIBSTDCPP) \
 	$(LIBSUPCPP) \
-	$(LIBGCC_EH) \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \
