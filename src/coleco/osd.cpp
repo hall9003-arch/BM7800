@@ -921,7 +921,7 @@ void bmcoleco_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		render_row(fb, pitch, vx, vy, vw, vh, y + 48, sel_index == 3, "Swap P1/P2 Ports", bmc_cfg.swap_ports ? "On" : "Off");
 		render_row(fb, pitch, vx, vy, vw, vh, y + 64, sel_index == 4, "GPIO Joysticks*", option_bool("gpio_joysticks", 0) ? "On" : "Off");
 
-		draw_str(fb, pitch, vx, vy, vw, vh, 12, 134, "Pad: B/A=Fire  X=1 Y=2 L=* R=#", BMC_COL_MUTED, -1, 38);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 134, "Pad: A/B=Fire  X=1 Y=2 L=* R=#", BMC_COL_MUTED, -1, 38);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 148, "Select+Y: Keypad  Select+Start: Menu", BMC_COL_MUTED, -1, 38);
 		render_footer(fb, pitch, vx, vy, vw, vh, "Left/Right: Change  *Needs Reboot");
 		return;

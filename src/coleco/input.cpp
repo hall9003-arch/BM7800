@@ -88,8 +88,10 @@ static void map_pad(int pad, int swap_buttons, uint32_t *mask)
 	if (pad & HOST_PAD_LEFT)  set_key_bit(mask, Key_Left);
 	if (pad & HOST_PAD_RIGHT) set_key_bit(mask, Key_Right);
 
-	int fire_l = (pad & HOST_PAD_B) != 0;
-	int fire_r = (pad & HOST_PAD_A) != 0;
+	/* Primary Fire (Left Button) = A (USB Button 0 / Xbox A / PS Cross),
+	 * Secondary Fire (Right Button) = B (USB Button 1 / Xbox B / PS Circle). */
+	int fire_l = (pad & HOST_PAD_A) != 0;
+	int fire_r = (pad & HOST_PAD_B) != 0;
 	if (swap_buttons) {
 		int tmp = fire_l;
 		fire_l = fire_r;
@@ -108,14 +110,21 @@ static void map_pad(int pad, int swap_buttons, uint32_t *mask)
 	}
 }
 
-static void map_gpio(int gpio, uint32_t *mask)
+static void map_gpio(int gpio, int swap_buttons, uint32_t *mask)
 {
+	int fire_l = (gpio & HOST_JOY_FIRE) != 0;
+	int fire_r = (gpio & HOST_JOY_FIRE2) != 0;
+	if (swap_buttons) {
+		int tmp = fire_l;
+		fire_l = fire_r;
+		fire_r = tmp;
+	}
 	if (gpio & HOST_JOY_UP)    set_key_bit(mask, Key_Up);
 	if (gpio & HOST_JOY_DOWN)  set_key_bit(mask, Key_Down);
 	if (gpio & HOST_JOY_LEFT)  set_key_bit(mask, Key_Left);
 	if (gpio & HOST_JOY_RIGHT) set_key_bit(mask, Key_Right);
-	if (gpio & HOST_JOY_FIRE)  set_key_bit(mask, Key_Left_Button);
-	if (gpio & HOST_JOY_FIRE2) set_key_bit(mask, Key_Right_Button);
+	if (fire_l) set_key_bit(mask, Key_Left_Button);
+	if (fire_r) set_key_bit(mask, Key_Right_Button);
 }
 
 enum bmcoleco_hotkey bmcoleco_input_poll_game(GearcolecoCore *core, int pulse_key)
@@ -226,8 +235,8 @@ enum bmcoleco_hotkey bmcoleco_input_poll_game(GearcolecoCore *core, int pulse_ke
 		map_pad(pad1, bmc_cfg.swap_buttons, &state[p2]);
 
 	/* GPIO 2-button joysticks. */
-	map_gpio(host_gpio_joystick(0), &state[p1]);
-	map_gpio(host_gpio_joystick(1), &state[p2]);
+	map_gpio(host_gpio_joystick(0), bmc_cfg.swap_buttons, &state[p1]);
+	map_gpio(host_gpio_joystick(1), bmc_cfg.swap_buttons, &state[p2]);
 
 	/* Virtual keypad pulse from OSD. */
 	if (pulse_key > 0)

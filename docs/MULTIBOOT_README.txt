@@ -56,7 +56,7 @@ ColecoVision (BMColeco) Controls
 - Virtual Keypad:  F2 (Keyboard) | Select+Y (Gamepad) | Main Menu -> Virtual Keypad
 - Player 1:        Arrows, Z/Ctrl/Space (Left Fire), X/Alt (Right Fire),
                    Top-row 0-9, - (*), = (#) or Numpad 0-9, *, / (#)
-                   Gamepad: D-Pad/Stick, B (Left Fire), A (Right Fire),
+                   Gamepad: D-Pad/Stick, A/Btn0 (Left Fire), B/Btn1 (Right Fire),
                             X (Keypad 1), Y (Keypad 2), L (*), R (#), Start (1)
 - Roller / Turbo:  USB Mouse horizontal movement -> Spinner 1
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
