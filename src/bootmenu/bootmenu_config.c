@@ -80,6 +80,8 @@ void bm_bootmenu_parse_cfg(const char *text, struct bm_bootmenu_settings *s)
 				s->last_target = BM_TARGET_BMC64;
 			else if (strcmp(v, "bmcoleco") == 0 || strcmp(v, "3") == 0)
 				s->last_target = BM_TARGET_BMCOLECO;
+			else if (strcmp(v, "bm2600") == 0 || strcmp(v, "4") == 0)
+				s->last_target = BM_TARGET_BM2600;
 			else
 				s->last_target = BM_TARGET_BM7800;
 		} else if (strcmp(k, "timeout") == 0) {
@@ -97,6 +99,7 @@ static const char *target_cfg_key(int target)
 	case BM_TARGET_BMA800XL: return "bma800xl";
 	case BM_TARGET_BMC64:    return "bmc64";
 	case BM_TARGET_BMCOLECO: return "bmcoleco";
+	case BM_TARGET_BM2600:   return "bm2600";
 	default:                 return "bm7800";
 	}
 }
@@ -107,6 +110,7 @@ const char *bm_bootmenu_target_name(enum bm_boot_target target)
 	case BM_TARGET_BMA800XL: return "BMA800XL";
 	case BM_TARGET_BMC64:    return "BMC64";
 	case BM_TARGET_BMCOLECO: return "BMColeco";
+	case BM_TARGET_BM2600:   return "BM2600";
 	default:                 return "BM7800";
 	}
 }
@@ -131,6 +135,8 @@ const char *bm_bootmenu_kernel_file(enum bm_boot_target target, int raspi)
 		return (raspi >= 5) ? "bmc64-rpi5.img" : "bmc64-rpi4.img";
 	case BM_TARGET_BMCOLECO:
 		return (raspi >= 5) ? "bmcoleco-rpi5.img" : "bmcoleco-rpi4.img";
+	case BM_TARGET_BM2600:
+		return (raspi >= 5) ? "bm2600-rpi5.img" : "bm2600-rpi4.img";
 	default:
 		return (raspi >= 5) ? "bm7800-rpi5.img" : "bm7800-rpi4.img";
 	}
@@ -171,6 +177,12 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 		pi5_kernel = "bmcoleco-rpi5.img";
 		cmdline    = "cmdline-bmcoleco.txt";
 		label      = "BMColeco (ColecoVision)";
+		break;
+	case BM_TARGET_BM2600:
+		pi4_kernel = "bm2600-rpi4.img";
+		pi5_kernel = "bm2600-rpi5.img";
+		cmdline    = "cmdline-bm2600.txt";
+		label      = "BM2600 (Atari 2600 VCS / Stella)";
 		break;
 	default:
 		return -1;

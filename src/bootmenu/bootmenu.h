@@ -104,6 +104,7 @@ private:
     NavBoot800XL,
     NavBootC64,
     NavBootColeco,
+    NavBoot2600,
     NavPowerOff
   };
   void UpdateUSB(void);

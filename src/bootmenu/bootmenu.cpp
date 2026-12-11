@@ -498,6 +498,7 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   case BM_TARGET_BMA800XL: msg = "Booting Atari 800XL / XE / 5200 (BMA800XL)..."; break;
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
+  case BM_TARGET_BM2600:   msg = "Booting Atari 2600 VCS (BM2600 / Stella)..."; break;
   default: break;
   }
   Render(-1.0, msg, false);
@@ -627,39 +628,41 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   FillRect(0, 0, CANVAS_W, CANVAS_H, kColBg);
 
   // Main panel
-  FillRect(18, 10, CANVAS_W - 36, CANVAS_H - 20, kColPanel);
-  DrawBorder(18, 10, CANVAS_W - 36, CANVAS_H - 20, 2, kColBorder);
+  FillRect(18, 8, CANVAS_W - 36, CANVAS_H - 16, kColPanel);
+  DrawBorder(18, 8, CANVAS_W - 36, CANVAS_H - 16, 2, kColBorder);
 
   // Retro rainbow stripe bar
   static const uint32_t stripes[5] = {
       kColStripe1, kColStripe2, kColStripe3, kColStripe4, kColStripe5};
   for (int i = 0; i < 5; i++) {
-    FillRect(20 + i * 120, 12, 120, 4, stripes[i]);
+    FillRect(20 + i * 120, 10, 120, 4, stripes[i]);
   }
 
-  DrawTextCentered(22, "RETRO BARE-METAL BOOT MENU", kColGold, 2);
+  DrawTextCentered(18, "RETRO BARE-METAL BOOT MENU", kColGold, 2);
 
   char sub[96];
   snprintf(sub, sizeof sub, "%s  |  v%s (%s)",
            CMachineInfo::Get()->GetMachineName(), BM7800_VERSION, BM7800_GIT);
-  DrawTextCentered(44, sub, kColMuted, 1);
+  DrawTextCentered(38, sub, kColMuted, 1);
 
   static const char *const kTitles[BM_TARGET_COUNT] = {
       "1. ATARI 7800 ProSystem  (BM7800)",
       "2. ATARI 800XL / XE/5200 (BMA800XL)",
       "3. COMMODORE 64          (BMC64)",
       "4. COLECOVISION          (BMColeco)",
+      "5. ATARI 2600 VCS        (BM2600)",
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
       "atari800 + AltirraOS | SD:/atari800/{ROM,disks,...}",
       "VICE Bare-Metal | SD:/C64/{bios,disks,carts,tapes,prg}",
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
+      "Stella 2600 VCS | SD:/atari2600/{roms,states}",
   };
 
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
     bool sel = (m_nSelected == i);
-    int cy = 60 + i * 50;
+    int cy = 52 + i * 42;
     const char *detail = kDetails[i];
     const char *badge = m_bTargetReady[i] ? "[READY]" : "[MISSING]";
     uint32_t badge_col = m_bTargetReady[i] ? kColReady : kColError;
@@ -668,14 +671,14 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       badge = "[NO ROMS]";
       badge_col = kColError;
     }
-    FillRect(38, cy, 564, 44, sel ? kColCardSel : kColCard);
-    DrawBorder(38, cy, 564, 44, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, cy + 8, kTitles[i], sel ? kColGold : kColText, 1);
-    DrawText(52, cy + 24, detail, kColMuted, 1);
-    DrawText(522, cy + 8, badge, badge_col, 1);
+    FillRect(38, cy, 564, 38, sel ? kColCardSel : kColCard);
+    DrawBorder(38, cy, 564, 38, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, cy + 6, kTitles[i], sel ? kColGold : kColText, 1);
+    DrawText(52, cy + 21, detail, kColMuted, 1);
+    DrawText(522, cy + 6, badge, badge_col, 1);
   }
 
-  // Row 4: Auto-Boot timer setting
+  // Row 5: Auto-Boot timer setting
   {
     bool sel = (m_nSelected == BM_TARGET_COUNT);
     char tbuf[64];
@@ -683,33 +686,33 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < %d sec >", m_Settings.timeout_seconds);
     else
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < Off >");
-    FillRect(38, 264, 564, 24, sel ? kColCardSel : kColCard);
-    DrawBorder(38, 264, 564, 24, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, 272, tbuf, sel ? kColGold : kColText, 1);
+    FillRect(38, 264, 564, 22, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 264, 564, 22, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 271, tbuf, sel ? kColGold : kColText, 1);
   }
 
-  // Row 5: Shut Down Pi
+  // Row 6: Shut Down Pi
   {
     bool sel = (m_nSelected == BM_TARGET_COUNT + 1);
-    FillRect(38, 293, 564, 24, sel ? kColCardSel : kColCard);
-    DrawBorder(38, 293, 564, 24, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, 301, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
+    FillRect(38, 290, 564, 22, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 290, 564, 22, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 297, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
   }
 
   // Status or auto-boot countdown bar
   if (status_msg && *status_msg) {
-    DrawTextCentered(324, status_msg, status_error ? kColError : kColReady, 1);
+    DrawTextCentered(320, status_msg, status_error ? kColError : kColReady, 1);
   } else if (countdown_left > 0.0) {
     char cbuf[80];
     int secs = (int)(countdown_left + 0.99);
     const char *tname = bm_bootmenu_target_name((enum bm_boot_target)m_Settings.last_target);
     snprintf(cbuf, sizeof cbuf, "Auto-booting %s in %d s... (press any key to cancel)", tname, secs);
-    DrawTextCentered(324, cbuf, kColGold, 1);
+    DrawTextCentered(320, cbuf, kColGold, 1);
   } else {
-    DrawTextCentered(324, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
+    DrawTextCentered(320, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
   }
 
-  DrawTextCentered(337, "Up/Down: Select   Enter/A/Fire: Boot   1-4: Quick Launch", kColMuted, 1);
+  DrawTextCentered(334, "Up/Down: Select   Enter/A/Fire: Boot   1-5: Quick Launch", kColMuted, 1);
 }
 
 //
@@ -894,6 +897,8 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_KP_3:       return NavBootC64;
     case K_1 + 3:
     case K_KP_4:       return NavBootColeco;
+    case K_1 + 4:
+    case K_KP_5:       return NavBoot2600;
     case K_POWER:      return NavPowerOff;
     default:           return NavNone;
     }
@@ -1032,6 +1037,11 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
       case NavBootColeco:
         m_nSelected = BM_TARGET_BMCOLECO;
         if (!LaunchTarget(BM_TARGET_BMCOLECO, status_msg, sizeof status_msg))
+          status_err = true;
+        break;
+      case NavBoot2600:
+        m_nSelected = BM_TARGET_BM2600;
+        if (!LaunchTarget(BM_TARGET_BM2600, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavPowerOff:

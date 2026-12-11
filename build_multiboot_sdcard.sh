@@ -1,17 +1,19 @@
 #!/bin/bash
 #
-# build_multiboot_sdcard.sh - stages a combined 4-system Retro Bare-Metal
+# build_multiboot_sdcard.sh - stages a combined 5-system Retro Bare-Metal
 # multi-boot FAT32 SD card image for Raspberry Pi 4 & Pi 5 in
 # build/sdcard-multiboot/:
 #   1. Atari 7800 ProSystem   (BM7800)    -> /atari7800/{bios,roms,states}
 #   2. Atari 800XL / XE/5200  (BMA800XL)  -> /atari800/{ROM,disks,programs,carts,tapes,states}
 #   3. Commodore 64           (BMC64)     -> /C64/{bios,disks,carts,tapes,prg,snapshots}
 #   4. ColecoVision           (BMColeco)  -> /coleco/{bios,roms,states}
+#   5. Atari 2600 VCS         (BM2600)    -> /atari2600/{roms,states}
 #
 # Usage:
 #   ./build_multiboot_sdcard.sh [--from-staged DIR] [--bootmenu-dir DIR] \
-#                               [--coleco-dir DIR] [--bma800xl-zip FILE] \
-#                               [--bmc64-zip FILE] [--out DIR]
+#                               [--coleco-dir DIR] [--a2600-dir DIR] \
+#                               [--bma800xl-zip FILE] [--bmc64-zip FILE] \
+#                               [--out DIR]
 #
 
 set -euo pipefail
@@ -20,6 +22,7 @@ SRC_DIR=$(cd "$(dirname "$0")" && pwd)
 STAGED_BM7800=""
 BOOTMENU_DIR="$SRC_DIR/build/bootmenu"
 COLECO_DIR="$SRC_DIR/build/coleco-kernels"
+A2600_DIR="$SRC_DIR/build/a2600-kernels"
 BMA800XL_ZIP=""
 BMC64_ZIP=""
 OUT_DIR="$SRC_DIR/build/sdcard-multiboot"
@@ -30,10 +33,11 @@ do
         --from-staged)  STAGED_BM7800="$2"; shift 2 ;;
         --bootmenu-dir) BOOTMENU_DIR="$2"; shift 2 ;;
         --coleco-dir)   COLECO_DIR="$2"; shift 2 ;;
+        --a2600-dir)    A2600_DIR="$2"; shift 2 ;;
         --bma800xl-zip) BMA800XL_ZIP="$2"; shift 2 ;;
         --bmc64-zip)    BMC64_ZIP="$2"; shift 2 ;;
         --out)          OUT_DIR="$2"; shift 2 ;;
-        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--coleco-dir DIR] [--bma800xl-zip FILE] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--coleco-dir DIR] [--a2600-dir DIR] [--bma800xl-zip FILE] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
     esac
 done
 
@@ -142,6 +146,12 @@ then
     exit 1
 fi
 
+if [ ! -s "$A2600_DIR/bm2600-rpi4.img" ] || [ ! -s "$A2600_DIR/bm2600-rpi5.img" ]
+then
+    echo "Missing bm2600-rpi4.img or bm2600-rpi5.img in $A2600_DIR" >&2
+    exit 1
+fi
+
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR" "$OUT_DIR/firmware" "$OUT_DIR/licenses"
 
@@ -223,13 +233,20 @@ cp "$SRC_DIR/docs/COLECO_BIOS_README.txt" "$OUT_DIR/coleco/bios/README.txt"
 printf '%s\r\n' "Place ColecoVision cartridge images here: .col .cv .rom .bin .zip" > "$OUT_DIR/coleco/roms/README.txt"
 printf '%s\r\n' "BMColeco saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/coleco/states/README.txt"
 
-# 6. Merge licenses from all 4 projects.
+# 6. System 5: Atari 2600 VCS (BM2600 / Stella) -> /atari2600/{roms,states}
+cp "$A2600_DIR/bm2600-rpi4.img" "$OUT_DIR/bm2600-rpi4.img"
+cp "$A2600_DIR/bm2600-rpi5.img" "$OUT_DIR/bm2600-rpi5.img"
+mkdir -p "$OUT_DIR/atari2600/roms" "$OUT_DIR/atari2600/states"
+printf '%s\r\n' "Place Atari 2600 cartridge images here: .a26 .bin .rom .zip (no BIOS required)." > "$OUT_DIR/atari2600/roms/README.txt"
+printf '%s\r\n' "BM2600 saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/atari2600/states/README.txt"
+
+# 7. Merge licenses from all 5 projects.
 [ -d "$A800_ROOT/licenses" ] && cp -r "$A800_ROOT"/licenses/* "$OUT_DIR/licenses/"
 [ -d "$C64_ROOT/licenses" ]  && cp -r "$C64_ROOT"/licenses/*  "$OUT_DIR/licenses/"
 cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
 cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 
-# 7. Install 4-system Boot Menu kernels and multiboot configs.
+# 8. Install 5-system Boot Menu kernels and multiboot configs.
 cp "$BOOTMENU_DIR/bootmenu-rpi4.img" "$OUT_DIR/bootmenu-rpi4.img"
 cp "$BOOTMENU_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
 cp "$SRC_DIR/sdcard/multiboot/config.txt"           "$OUT_DIR/config.txt"
@@ -238,9 +255,10 @@ cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"   "$OUT_DIR/cmdline-bm7800.txt
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bma800xl.txt" "$OUT_DIR/cmdline-bma800xl.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"    "$OUT_DIR/cmdline-bmc64.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt" "$OUT_DIR/cmdline-bmcoleco.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600.txt"   "$OUT_DIR/cmdline-bm2600.txt"
 cp "$SRC_DIR/docs/MULTIBOOT_README.txt"             "$OUT_DIR/README.txt"
 
-# 8. Verify every required multiboot file is present and non-empty.
+# 9. Verify every required multiboot file is present and non-empty.
 REQUIRED=(
     "bootmenu-rpi4.img"
     "bootmenu-rpi5.img"
@@ -252,6 +270,8 @@ REQUIRED=(
     "bmc64-rpi5.img"
     "bmcoleco-rpi4.img"
     "bmcoleco-rpi5.img"
+    "bm2600-rpi4.img"
+    "bm2600-rpi5.img"
     "armstub8-rpi4.bin"
     "start4.elf"
     "fixup4.dat"
@@ -267,6 +287,7 @@ REQUIRED=(
     "cmdline-bma800xl.txt"
     "cmdline-bmc64.txt"
     "cmdline-bmcoleco.txt"
+    "cmdline-bm2600.txt"
     "settings.txt"
     "README.txt"
     "tmp"
@@ -286,7 +307,10 @@ REQUIRED=(
     "coleco/roms/README.txt"
     "coleco/bios/README.txt"
     "coleco/states/README.txt"
+    "atari2600/roms/README.txt"
+    "atari2600/states/README.txt"
     "licenses/Gearcoleco.txt"
+    "licenses/Stella.txt"
 )
 
 problems=0
@@ -307,4 +331,4 @@ then
     exit 1
 fi
 
-echo "Staged 4-system Retro Bare-Metal multi-boot SD card in $OUT_DIR"
+echo "Staged 5-system Retro Bare-Metal multi-boot SD card in $OUT_DIR"

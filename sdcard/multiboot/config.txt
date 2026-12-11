@@ -1,6 +1,6 @@
 #
 # Retro Bare-Metal Multi-Boot SD Card for Raspberry Pi 4 & 5
-# (BM7800 + BMA800XL + BMC64 + BMColeco)
+# (BM7800 + BMA800XL + BMC64 + BMColeco + BM2600)
 #
 # Normal power-on (and selecting "Reboot" inside any emulator) loads the
 # Retro Bare-Metal Boot Menu below. Selecting an emulator writes a one-shot

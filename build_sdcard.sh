@@ -87,8 +87,8 @@ then
     "$SRC_DIR/tools/pi4scaler/run_tests.sh"
 fi
 
-rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels"
-mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels"
+rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels" "$BUILD_DIR/a2600-kernels"
+mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels" "$BUILD_DIR/a2600-kernels"
 
 # Raspberry Pi 4 & 5 firmware, DTBs, overlays, configs, licenses
 cp -r "$SRC_DIR"/sdcard/firmware/* "$STAGING_DIR/"
@@ -119,6 +119,7 @@ do
         make -j"$(nproc)"
         make -f Makefile.bootmenu TARGET="bootmenu-r${board}" -j"$(nproc)"
         make -f Makefile.coleco TARGET="bmcoleco-r${board}" -j"$(nproc)"
+        make -f Makefile.a2600 TARGET="bm2600-r${board}" -j"$(nproc)"
     else
         ./clean_all.sh --keep-sdcard
         ./make_all.sh "$board"
@@ -137,6 +138,10 @@ do
     if [ -f "$SRC_DIR/bmcoleco-r${board}.img" ]
     then
         cp "$SRC_DIR/bmcoleco-r${board}.img" "$BUILD_DIR/coleco-kernels/"
+    fi
+    if [ -f "$SRC_DIR/bm2600-r${board}.img" ]
+    then
+        cp "$SRC_DIR/bm2600-r${board}.img" "$BUILD_DIR/a2600-kernels/"
     fi
     if [ "$board" = "pi4" ]
     then

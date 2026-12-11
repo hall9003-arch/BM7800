@@ -1,6 +1,6 @@
 Retro Bare-Metal Multi-Boot SD Card (Pi 4 & Pi 5)
 =================================================
-Atari 7800 (BM7800) + Atari 800XL (BMA800XL) + Commodore 64 (BMC64) + ColecoVision (BMColeco)
+Atari 7800 (BM7800) + Atari 800XL (BMA800XL) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600)
 
 Quick Start
 -----------
@@ -41,11 +41,15 @@ Per-System Subdirectory Layout
     /coleco/roms/          Cartridges: .col .cv .rom .bin .zip
     /coleco/states/        Save states (.s0 - .s9)
 
+- Atari 2600 VCS (BM2600 / Stella):
+    /atari2600/roms/       Cartridges: .a26 .bin .rom .zip (no BIOS required)
+    /atari2600/states/     Save states (.s0 - .s9)
+
 Boot Menu Controls
 ------------------
 - Up / Down (or D-Pad / Left Stick / GPIO Port 1):  Select system or option
 - Enter / Space / Gamepad A or B / GPIO Fire:       Boot selected system
-- Number keys 1 / 2 / 3 / 4:                        Quick-launch system 1-4
+- Number keys 1 / 2 / 3 / 4 / 5:                    Quick-launch system 1-5
 - Left / Right on "Auto-Boot Last System":          Off, 3s, 5s, or 10s
 - Returning to Boot Menu:                           Select "Reboot" in any emulator
                                                     (or power-cycle the Pi)
@@ -61,6 +65,18 @@ ColecoVision (BMColeco) Controls
 - Roller / Turbo:  USB Mouse horizontal movement -> Spinner 1
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
 
+Atari 2600 (BM2600 / Stella) Controls
+-------------------------------------
+- OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
+- Player 1:        Arrows, Z/Ctrl/Space (Fire), X/Alt (Genesis/Booster Fire 2)
+                   Gamepad: D-Pad/Stick, A/Btn0 (Fire), B/Btn1 (Fire 2 / Fire),
+                            Start (Console Reset), Select (Game Select),
+                            L / R (Left / Right Difficulty A/B), Y (Color/B&W)
+- Console Switches: F2 (Reset), F3 (Select), F4 (Color/B&W),
+                    F5 (Left Diff A/B), F6 (Right Diff A/B)
+- Paddles:         USB Mouse horizontal movement + Left Click (or Digital Stick)
+- Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
+
 How Multi-Boot Works
 --------------------
 Normal power-on boots bootmenu-rpi4.img (Pi 4) or bootmenu-rpi5.img (Pi 5).
@@ -70,5 +86,6 @@ hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
   - bma800xl-rpi4.img / bma800xl-rpi5.img  (cmdline-bma800xl.txt)
   - bmc64-rpi4.img    / bmc64-rpi5.img     (cmdline-bmc64.txt)
   - bmcoleco-rpi4.img / bmcoleco-rpi5.img  (cmdline-bmcoleco.txt)
+  - bm2600-rpi4.img   / bm2600-rpi5.img    (cmdline-bm2600.txt)
 Because tryboot is one-shot in Pi 4/5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

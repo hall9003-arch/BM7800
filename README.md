@@ -52,17 +52,18 @@ Copy the contents of `build/sdcard/` (produced by `./build_sdcard.sh` or downloa
 
 ---
 
-## 4-System Retro Multi-Boot SD Card (7800 + 800XL + C64 + ColecoVision)
+## 5-System Retro Multi-Boot SD Card (7800 + 800XL + C64 + ColecoVision + 2600)
 
-Combine **4 bare-metal retro emulators** onto a single Raspberry Pi 4 & Pi 5 FAT32 SD card with an instant-boot graphical **Retro Bare-Metal Boot Menu**:
+Combine **5 bare-metal retro emulators** onto a single Raspberry Pi 4 & Pi 5 FAT32 SD card with an instant-boot graphical **Retro Bare-Metal Boot Menu**:
 
 1. **Atari 7800 ProSystem (`BM7800`)** — ProSystem + BupChip (`bm7800-rpi4/5.img`) -> `/atari7800/{bios,roms,states}`
 2. **Atari 800XL / XE / 5200 (`[BMA800XL](https://github.com/aminch/bma800xl)`)** — atari800 + AltirraOS (`bma800xl-rpi4/5.img`, configured with `root=/atari800`) -> `/atari800/{ROM,disks,programs,carts,tapes,states}`
 3. **Commodore 64 (`[BMC64](https://github.com/randyrossi/bmc64)`)** — VICE bare-metal (`bmc64-rpi4/5.img`, configured via `settings.txt` `dir_convention=1`) -> `/C64/{bios,disks,carts,tapes,prg,snapshots}` (place `kernal`, `basic`, `chargen`, and recommended `d1541II` — or VICE 3.x `.bin` names — in `/C64/bios/`; the Boot Menu automatically syncs them for BMC64)
 4. **ColecoVision (`BMColeco`)** — **[Gearcoleco](https://github.com/drhelius/Gearcoleco)** Z80 + TMS9918A/F18A + SN76489/SGM (`bmcoleco-rpi4/5.img`) with KMS exact refresh lock, V3D CRT shaders, virtual keypad, and USB mouse spinner -> `/coleco/{bios,roms,states}`
+5. **Atari 2600 VCS (`BM2600`)** — **[Stella](https://stella-emu.github.io/)** 6507 + TIA + ARM7TDMI Thumbulator (`bm2600-rpi4/5.img`) with KMS VSync lock, V3D CRT shaders, DC-blocked DRC audio, USB mouse paddles, console switches, and `.a26`/`.bin`/`.rom`/`.zip` support -> `/atari2600/{roms,states}` (no BIOS required)
 
 - Normal power-on boots `bootmenu-rpi4.img` (Pi 4) or `bootmenu-rpi5.img` (Pi 5).
-- Choose any system via keyboard (`1`–`4` or arrows + Enter), USB gamepad, or GPIO Port 1 joystick (with an optional auto-boot countdown saved in `bootmenu.cfg`).
+- Choose any system via keyboard (`1`–`5` or arrows + Enter), USB gamepad, or GPIO Port 1 joystick (with an optional auto-boot countdown saved in `bootmenu.cfg`).
 - Uses Raspberry Pi 4 & 5 native one-shot **`tryboot`** (`0x00038064` + `tryboot.txt`) for a 100% clean bare-metal reset into the selected emulator. Selecting **Reboot** in any emulator automatically returns to the Boot Menu.
 - Build locally with `./build_multiboot_sdcard.sh`, or download the **`bm-retro-multiboot-pi4-pi5`** artifact from GitHub Actions.
 
@@ -97,4 +98,5 @@ Pushing this repository to GitHub automatically runs the PC unit tests and compi
 - Bare-metal Pi 4 & 5 Circle kernel, KMS/HVS driver, V3D CRT shader, and audio engine adapted from **[BMA800XL](https://github.com/aminch/bma800xl)** by aminch and **[BMC64](https://github.com/randyrossi/bmc64)** by Randy Rossi (GPL-3.0 / Apache-2.0).
 - Atari 7800 emulation based on **[ProSystem](https://github.com/libretro/prosystem-libretro)** by Greg Stanton and contributors (GPL-2.0), plus **BupBoop / CoreTone**.
 - ColecoVision emulation powered by **[Gearcoleco](https://github.com/drhelius/Gearcoleco)** by Ignacio Sanchez (GPL-3.0).
+- Atari 2600 emulation powered by **[Stella](https://stella-emu.github.io/)** (`stella2014-libretro`) by Bradford W. Mott, Stephen Anthony, and the Stella Team (GPL-2.0).
 - Built on **[Circle](https://github.com/rsta2/circle)** by Rene Stange and **[circle-stdlib](https://github.com/smuehlst/circle-stdlib)** by Stephan Muehlstrasser.

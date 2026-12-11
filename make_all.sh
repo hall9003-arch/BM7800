@@ -30,8 +30,8 @@ BOARD=${BOARD:-pi4}
 RASPI=${BOARD#pi}
 
 case "$RASPI" in
-    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4; COLECO=bmcoleco-rpi4 ;;
-    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5 ;;
+    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4; COLECO=bmcoleco-rpi4; A2600=bm2600-rpi4 ;;
+    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -131,5 +131,11 @@ echo "BUILD BMCOLECO (${COLECO}.img)"
 echo "=============================================================="
 rm -f src/coleco/*.o src/coleco/*.d build/coleco/kernel.o build/coleco/logging.o "${COLECO}.img" "${COLECO}.elf" "${COLECO}.lst" "${COLECO}.map"
 make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD BM2600 (${A2600}.img)"
+echo "=============================================================="
+rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
+make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
 echo
-echo "Built $KERNEL, ${BOOTMENU}.img, and ${COLECO}.img for $BOARD"
+echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, and ${A2600}.img for $BOARD"
