@@ -967,6 +967,8 @@ bool CKernel::SetLogDestination(int destination) {
 
 extern "C" {
 
+const char *circle_get_disk_volume(void) { return "SD"; }
+
 const char *host_option(const char *name, const char *default_value) {
   Options *o = Options::Get();
   return o ? o->Get(name, default_value) : default_value;

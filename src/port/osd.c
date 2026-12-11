@@ -334,7 +334,7 @@ static void browser_scan(void)
 		return;
 
 	while ((de = readdir(dp)) != NULL && browser_count < BROWSER_MAX_ENTRIES) {
-		char full[BROWSER_PATH_MAX + BROWSER_NAME_MAX];
+		char full[BROWSER_PATH_MAX + 260];
 		struct stat st;
 		int is_dir = 0;
 
@@ -352,7 +352,8 @@ static void browser_scan(void)
 		if (!is_dir && !bm7800_is_rom_filename(de->d_name))
 			continue;
 
-		snprintf(browser_entries[browser_count].name, BROWSER_NAME_MAX, "%s", de->d_name);
+		snprintf(browser_entries[browser_count].name, BROWSER_NAME_MAX, "%.*s",
+		         BROWSER_NAME_MAX - 1, de->d_name);
 		browser_entries[browser_count].is_dir = is_dir;
 		browser_entries[browser_count].is_drive = 0;
 		browser_count++;
@@ -534,12 +535,13 @@ static void handle_browser_nav(enum bm7800_nav nav)
 			if (strcmp(e->name, "..") == 0) {
 				browser_go_parent();
 			} else {
-				char next[BROWSER_PATH_MAX];
+				char next[BROWSER_PATH_MAX + BROWSER_NAME_MAX + 2];
 				if (browser_dir[strlen(browser_dir) - 1] == '/')
 					snprintf(next, sizeof(next), "%s%s", browser_dir, e->name);
 				else
 					snprintf(next, sizeof(next), "%s/%s", browser_dir, e->name);
-				snprintf(browser_dir, sizeof(browser_dir), "%s", next);
+				snprintf(browser_dir, sizeof(browser_dir), "%.*s",
+				         BROWSER_PATH_MAX - 1, next);
 				browser_scan();
 			}
 		} else {

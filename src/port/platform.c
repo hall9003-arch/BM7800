@@ -93,7 +93,7 @@ static char cart_display_name[64] = "(None)";
 static char cart_info_str[64] = "";
 static char cart_state_base[64] = "cart";
 
-static char toast_msg[48] = "";
+static char toast_msg[64] = "";
 static double toast_until = 0.0;
 
 /* Console switch pulse (for OSD actions: Reset/Select/Pause) */
