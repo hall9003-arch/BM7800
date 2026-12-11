@@ -52,7 +52,13 @@ fetch_latest_zip() {
     local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/bm7800/$cache_sub"
     mkdir -p "$cache_dir"
     local release_json zip_url zip_name zip_path
-    release_json=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest")
+    local auth_token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+    local curl_args=(-fsSL --retry 3 -H "Accept: application/vnd.github+json")
+    if [ -n "$auth_token" ]
+    then
+        curl_args+=(-H "Authorization: Bearer $auth_token")
+    fi
+    release_json=$(curl "${curl_args[@]}" "https://api.github.com/repos/$repo/releases/latest")
     zip_url=$(printf '%s' "$release_json" | python3 -c "
 import sys, json, fnmatch
 r = json.load(sys.stdin)

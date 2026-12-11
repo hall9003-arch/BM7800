@@ -111,6 +111,8 @@ jobs:
           if-no-files-found: error
 
       - name: Assemble 4-system Retro multi-boot SD card (7800 + 800XL + C64 + ColecoVision)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --coleco-dir build/coleco-kernels --out build/sdcard-multiboot
 
       - name: Upload 4-system Retro multi-boot SD card image
