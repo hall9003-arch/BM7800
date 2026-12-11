@@ -23,6 +23,7 @@
 #include "input.h"
 #include "osd.h"
 #include "../host.h"
+#include "../av/audio_sync.h"
 
 #include "Bios.h"
 #include "BupChip.h"
@@ -66,6 +67,7 @@ static int fb_pitch = 0;
 static int view_x = 0, view_y = 0, view_w = 320, view_h = 223;
 
 static double refresh_rate = 60.0;
+static int refresh_measured = 0;
 static int vsync_lock = 0;
 static int vsync_pal = -1;
 static int refresh_refined = 0;
@@ -77,14 +79,13 @@ static long vbl_count = 0;
 
 #define AUDIO_MAX_OUT_FRAMES 2048
 static unsigned sound_hw_rate = 0;
-static unsigned sound_target_latency = 0;
 static int16_t audio_src_stereo[TIA_BUFFER_SIZE * 2];
 static int16_t audio_out_stereo[AUDIO_MAX_OUT_FRAMES * 2];
 static const int16_t audio_silence[1024 * 2];
 static int32_t lpf_prev = 0;
 static int32_t dc_prev_in = 0;
 static int32_t dc_prev_out = 0;
-static double resample_frac = 0.0;
+static struct audio_sync_state audio_sync;
 
 /* ---- Cartridge & toast state -------------------------------------------- */
 
@@ -195,6 +196,8 @@ void bm7800_apply_palette(void)
 	host_video_update_palette();
 }
 
+static void update_sync_mode(void);
+
 static void measure_refresh_rate(void)
 {
 	enum { SKIP = 3, COUNT = 12 };
@@ -210,6 +213,7 @@ static void measure_refresh_rate(void)
 	refresh_rate = COUNT / (host_time() - start);
 	if (refresh_rate < 20.0 || refresh_rate > 240.0)
 		refresh_rate = 60.0;
+	refresh_measured = 1;
 	snprintf(msg, sizeof(msg), "Display refresh rate: %.3f Hz", refresh_rate);
 	host_log(msg);
 }
@@ -240,6 +244,7 @@ static void track_refresh_rate(void)
 			refresh_refined = 1;
 			snprintf(msg, sizeof(msg), "Refined display refresh rate: %.4f Hz", refresh_rate);
 			host_log(msg);
+			update_sync_mode();
 		}
 	}
 }
@@ -289,7 +294,7 @@ void bm7800_apply_video(void)
 	aspect = (4.0 / 3.0) * host_option_double("aspect", 1.0);
 	host_video_set_view(view_x, view_y, view_w, view_h, aspect);
 
-	if (host_display_match_rate(fps)) {
+	if (host_display_match_rate(fps) || !refresh_measured) {
 		measure_refresh_rate();
 		reset_refresh_tracking();
 	}
@@ -311,20 +316,22 @@ static void audio_init(void)
 
 	latency_44k = 44100 * buffer_ms / 1000;
 	sound_hw_rate = host_sound_open(44100, 2, latency_44k);
-	if (sound_hw_rate > 0)
-		sound_target_latency = sound_hw_rate * buffer_ms / 1000;
 	lpf_prev = 0;
 	dc_prev_in = 0;
 	dc_prev_out = 0;
-	resample_frac = 0.0;
+	audio_sync_configure(&audio_sync, sound_hw_rate, host_sound_chunk_frames(), buffer_ms);
 }
 
 static void audio_feed_silence(void)
 {
-	unsigned frames;
+	unsigned floor_frames, queued, frames;
 	if (sound_hw_rate == 0)
 		return;
-	frames = host_sound_free_frames();
+	floor_frames = audio_sync.chunk_frames + 192;
+	queued = host_sound_queued_frames();
+	if (queued >= floor_frames)
+		return;
+	frames = floor_frames - queued;
 	if (frames > 1024)
 		frames = 1024;
 	if (frames > 0)
@@ -357,8 +364,8 @@ static void mix_bupchip(int16_t *target_stereo, unsigned length)
 static void audio_output_frame(void)
 {
 	unsigned i, src_len = tia_size;
-	unsigned out_frames, avail;
-	double effective_fps, exact_out;
+	unsigned out_frames;
+	double effective_fps;
 	int32_t lp_a = (bm_cfg.low_pass_pct * 0x10000) / 100;
 	int32_t lp_b = 0x10000 - lp_a;
 
@@ -391,49 +398,18 @@ static void audio_output_frame(void)
 	if (cartridge_bupchip)
 		mix_bupchip(audio_src_stereo, src_len);
 
-	/* 3. Compute output frame count locked to display/emulator rate with
-	 *    gentle buffer-level nudge so DMA neither underruns nor drifts. */
+	/* 3. Phase-locked Dynamic Rate Control resampling to hardware 48 kHz. */
 	effective_fps = vsync_lock ? refresh_rate : region_ExactFps();
-	exact_out = (double)sound_hw_rate / effective_fps;
-
 	host_yield();
-	avail = host_sound_free_frames();
-	if (sound_target_latency > 0) {
-		int32_t queued = (int32_t)sound_target_latency - (int32_t)avail;
-		int32_t target = (int32_t)(sound_target_latency / 2);
-		int32_t err = target - queued;
-		double adj = (double)err * 0.015;
-		if (adj > 3.0) adj = 3.0;
-		if (adj < -3.0) adj = -3.0;
-		exact_out += adj;
-	}
-
-	exact_out += resample_frac;
-	out_frames = (unsigned)exact_out;
-	resample_frac = exact_out - (double)out_frames;
-
-	if (out_frames > AUDIO_MAX_OUT_FRAMES)
-		out_frames = AUDIO_MAX_OUT_FRAMES;
-	if (out_frames > avail && avail > 0)
-		out_frames = avail;
-	if (out_frames == 0)
-		return;
-
-	/* 4. Linear resample src_len -> out_frames. */
-	for (i = 0; i < out_frames; i++) {
-		double pos = (double)i * (double)(src_len - 1) / (double)(out_frames > 1 ? out_frames - 1 : 1);
-		unsigned lo = (unsigned)pos;
-		unsigned hi = lo + 1 < src_len ? lo + 1 : lo;
-		double t = pos - (double)lo;
-		int32_t l = (int32_t)(audio_src_stereo[lo * 2 + 0] +
-		            (audio_src_stereo[hi * 2 + 0] - audio_src_stereo[lo * 2 + 0]) * t);
-		int32_t r = (int32_t)(audio_src_stereo[lo * 2 + 1] +
-		            (audio_src_stereo[hi * 2 + 1] - audio_src_stereo[lo * 2 + 1]) * t);
-		audio_out_stereo[i * 2 + 0] = (int16_t)l;
-		audio_out_stereo[i * 2 + 1] = (int16_t)r;
-	}
-
-	host_sound_write(audio_out_stereo, out_frames);
+	out_frames = audio_sync_resample(&audio_sync,
+	                                 audio_src_stereo,
+	                                 src_len,
+	                                 audio_out_stereo,
+	                                 AUDIO_MAX_OUT_FRAMES,
+	                                 ((double)sound_hw_rate / effective_fps) / (double)src_len,
+	                                 host_sound_queued_frames());
+	if (out_frames > 0)
+		host_sound_write(audio_out_stereo, out_frames);
 }
 
 /* ---- Cartridge, BIOS, and Save States ----------------------------------- */
@@ -779,6 +755,7 @@ void bm7800_main(void)
 				next_frame_time = host_time();
 				continue;
 			}
+			audio_sync_reset(&audio_sync);
 		}
 
 		/* Live Atari 7800 emulation frame. */

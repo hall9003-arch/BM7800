@@ -127,12 +127,23 @@ unsigned Pi4Sound::MinLatencyMs(void) {
   return (frames * 1000 + SAMPLE_RATE - 1) / SAMPLE_RATE;
 }
 
+unsigned Pi4Sound::ChunkFrames(void) {
+  return CHUNK_SIZE / 2;
+}
+
 unsigned Pi4Sound::FreeFrames(void) {
   if (m_pDevice == 0 || !m_pDevice->IsActive()) {
     return 0;
   }
   unsigned queued = m_pDevice->GetQueueFramesAvail();
   return queued >= m_nLatency ? 0 : m_nLatency - queued;
+}
+
+unsigned Pi4Sound::QueuedFrames(void) {
+  if (m_pDevice == 0 || !m_pDevice->IsActive()) {
+    return 0;
+  }
+  return m_pDevice->GetQueueFramesAvail();
 }
 
 void Pi4Sound::Write(const int16_t *samples, unsigned frames) {

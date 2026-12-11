@@ -917,6 +917,10 @@ void CKernel::SoundClose(void) {
 
 unsigned CKernel::SoundFreeFrames(void) { return mPi4Sound.FreeFrames(); }
 
+unsigned CKernel::SoundQueuedFrames(void) { return mPi4Sound.QueuedFrames(); }
+
+unsigned CKernel::SoundChunkFrames(void) { return Pi4Sound::ChunkFrames(); }
+
 unsigned CKernel::SoundMinBufferMs(void) { return Pi4Sound::MinLatencyMs(); }
 
 void CKernel::SoundWrite(const int16_t *samples, unsigned frames) {
@@ -1073,6 +1077,14 @@ void host_sound_close(void) { CKernel::Get()->SoundClose(); }
 
 unsigned host_sound_free_frames(void) {
   return CKernel::Get()->SoundFreeFrames();
+}
+
+unsigned host_sound_queued_frames(void) {
+  return CKernel::Get()->SoundQueuedFrames();
+}
+
+unsigned host_sound_chunk_frames(void) {
+  return CKernel::Get()->SoundChunkFrames();
 }
 
 unsigned host_sound_min_buffer_ms(void) {

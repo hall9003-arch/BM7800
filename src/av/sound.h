@@ -71,7 +71,9 @@ public:
   // The shortest latency, in ms, that keeps a whole DMA transfer queued
   // between the emulator's writes (once an Atari frame, at most 20 ms).
   static unsigned MinLatencyMs(void);
+  static unsigned ChunkFrames(void);
   unsigned FreeFrames(void);
+  unsigned QueuedFrames(void);
   void Write(const int16_t *samples, unsigned frames);
 
 private:

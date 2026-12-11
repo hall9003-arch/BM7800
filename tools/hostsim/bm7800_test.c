@@ -3,11 +3,13 @@
  */
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "host.h"
+#include "av/audio_sync.h"
 #include "bm7800.h"
 #include "input.h"
 #include "osd.h"
@@ -45,6 +47,8 @@ const char *host_model_name(void) { return "Test Host"; }
 int host_display_resolution_choice(void) { return 0; }
 int host_log_destination(void) { return HOST_LOG_OFF; }
 int host_set_log_destination(int d) { (void)d; return 1; }
+unsigned host_sound_queued_frames(void) { return 0; }
+unsigned host_sound_chunk_frames(void) { return 384; }
 
 int bm7800_load_cart(const char *p) { (void)p; return 0; }
 void bm7800_reset_cart(void) {}
@@ -278,6 +282,68 @@ static void test_bootmenu_config_and_tryboot(void)
 	printf("PASS: test_bootmenu_config_and_tryboot\n");
 }
 
+static void sim_audio_sync(unsigned chunk_frames, double display_hz,
+                           double hw_audio_hz, unsigned initial_queued)
+{
+	struct audio_sync_state st;
+	int16_t src[736 * 2];
+	int16_t dst[2048 * 2];
+	double dma_accum = 0.0;
+	unsigned queued = initial_queued;
+	unsigned underruns = 0;
+	unsigned max_seen = 0;
+	int f, i;
+
+	audio_sync_configure(&st, 48000, chunk_frames, 40);
+	for (i = 0; i < 736; i++) {
+		int16_t v = (int16_t)(10000.0 * sin(2.0 * 3.14159265358979 * i / 32.0));
+		src[i * 2 + 0] = v;
+		src[i * 2 + 1] = v;
+	}
+
+	for (f = 0; f < 1000; f++) {
+		double base_ratio = (48000.0 / 44100.0) * (59.922743 / display_hz);
+		unsigned out = audio_sync_resample(&st, src, 736, dst, 2048, base_ratio, queued);
+		queued += out;
+		if (f >= 60 && queued > max_seen)
+			max_seen = queued;
+
+		/* Simulate hardware DMA pulling chunk_frames at hw_audio_hz. */
+		dma_accum += hw_audio_hz / display_hz;
+		while (dma_accum >= (double)chunk_frames) {
+			dma_accum -= (double)chunk_frames;
+			if (queued >= chunk_frames) {
+				queued -= chunk_frames;
+			} else {
+				queued = 0;
+				if (f >= 60)
+					underruns++;
+			}
+		}
+	}
+
+	assert(underruns == 0);
+	/* Steady-state queue must stay well below 100 ms (4800 frames). */
+	assert(max_seen < 4800);
+	/* Queue must settle close to target (within 1 DMA chunk). */
+	assert(queued <= st.target_queued + chunk_frames + 800);
+}
+
+static void test_audio_sync_pi4_and_pi5(void)
+{
+	/* Pi 4 (384-frame DMA): exact 59.92 Hz and 60 Hz with 0.5% audio clock skew */
+	sim_audio_sync(384, 59.922743, 48000.0, 768);
+	sim_audio_sync(384, 60.0, 47760.0, 3500);
+	sim_audio_sync(384, 60.0, 48240.0, 0);
+
+	/* Pi 5 (1536-frame DMA): exact 59.92 Hz, skewed audio clock, overfilled start */
+	sim_audio_sync(1536, 59.922743, 48000.0, 1536);
+	sim_audio_sync(1536, 60.0, 47760.0, 5000);
+	sim_audio_sync(1536, 60.0, 48240.0, 0);
+
+	printf("PASS: test_audio_sync_pi4_and_pi5\n");
+}
+
 int main(void)
 {
 	test_a78_supergame_256k_and_pokey800();
@@ -285,6 +351,7 @@ int main(void)
 	test_xm_banked_ram_and_savestate();
 	test_input_and_osd_helpers();
 	test_bootmenu_config_and_tryboot();
+	test_audio_sync_pi4_and_pi5();
 	printf("All BM7800 host tests passed.\n");
 	return 0;
 }

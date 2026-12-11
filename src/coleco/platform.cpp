@@ -22,6 +22,7 @@
 #include "input.h"
 #include "osd.h"
 #include "../host.h"
+#include "../av/audio_sync.h"
 
 #include "GearcolecoCore.h"
 #include "Memory.h"
@@ -61,6 +62,7 @@ static uint8_t index_buf[BMCOLECO_FB_WIDTH * BMCOLECO_FB_HEIGHT];
 
 static double target_fps = 59.922743;
 static double refresh_rate = 60.0;
+static int refresh_measured = 0;
 static int vsync_lock = 0;
 static int refresh_refined = 0;
 static double vbl_window_start = 0.0;
@@ -71,11 +73,10 @@ static long vbl_count = 0;
 
 #define AUDIO_MAX_OUT_FRAMES 2048
 static unsigned sound_hw_rate = 0;
-static unsigned sound_target_latency = 0;
 static s16 gc_audio_buf[GC_AUDIO_BUFFER_SIZE];
 static int16_t audio_out_stereo[AUDIO_MAX_OUT_FRAMES * 2];
 static const int16_t audio_silence[1024 * 2] = {0};
-static double resample_frac = 0.0;
+static struct audio_sync_state audio_sync;
 
 /* ---- Cartridge, BIOS, toast & virtual keypad state ---------------------- */
 
@@ -225,6 +226,8 @@ static void sync_f18a_palette_if_needed(void)
 	host_video_update_palette();
 }
 
+static void update_sync_mode(void);
+
 static void measure_refresh_rate(void)
 {
 	enum { SKIP = 3, COUNT = 12 };
@@ -239,6 +242,7 @@ static void measure_refresh_rate(void)
 	refresh_rate = COUNT / (host_time() - start);
 	if (refresh_rate < 20.0 || refresh_rate > 240.0)
 		refresh_rate = 60.0;
+	refresh_measured = 1;
 	snprintf(msg, sizeof(msg), "Display refresh rate: %.3f Hz", refresh_rate);
 	host_log(msg);
 }
@@ -269,6 +273,7 @@ static void track_refresh_rate(void)
 			refresh_refined = 1;
 			snprintf(msg, sizeof(msg), "Refined display refresh rate: %.4f Hz", refresh_rate);
 			host_log(msg);
+			update_sync_mode();
 		}
 	}
 }
@@ -329,7 +334,7 @@ void bmcoleco_apply_video(void)
 
 	set_active_view(bmcoleco_osd_is_open());
 
-	if (host_display_match_rate(target_fps)) {
+	if (host_display_match_rate(target_fps) || !refresh_measured) {
 		measure_refresh_rate();
 		reset_refresh_tracking();
 	}
@@ -347,68 +352,49 @@ static void audio_init(void)
 
 	unsigned latency_44k = 44100 * buffer_ms / 1000;
 	sound_hw_rate = host_sound_open(44100, 2, latency_44k);
-	if (sound_hw_rate > 0)
-		sound_target_latency = sound_hw_rate * buffer_ms / 1000;
-	resample_frac = 0.0;
+	audio_sync_configure(&audio_sync, sound_hw_rate, host_sound_chunk_frames(), buffer_ms);
 }
 
 static void audio_feed_silence(void)
 {
 	if (sound_hw_rate == 0)
 		return;
-	unsigned frames = host_sound_free_frames();
+	/* Keep only a minimal floor of silence queued while in the OSD menu so
+	 * returning to gameplay never starts with an overfilled, laggy buffer. */
+	unsigned floor_frames = audio_sync.chunk_frames + 192;
+	unsigned queued = host_sound_queued_frames();
+	if (queued >= floor_frames)
+		return;
+	unsigned frames = floor_frames - queued;
 	if (frames > 1024)
 		frames = 1024;
 	if (frames > 0)
 		host_sound_write(audio_silence, frames);
 }
 
-static void audio_output_frame(const s16 *src_interleaved, int sample_count)
+static void audio_output_frame(const s16 *src_interleaved, int sample_count, double actual_fps)
 {
 	unsigned src_frames = (unsigned)(sample_count / 2);
 	if (sound_hw_rate == 0 || src_frames == 0 || src_frames > (GC_AUDIO_BUFFER_SIZE / 2))
 		return;
 
-	double effective_fps = vsync_lock ? refresh_rate : target_fps;
-	double exact_out = (double)sound_hw_rate / effective_fps;
-
 	host_yield();
-	unsigned avail = host_sound_free_frames();
-	if (sound_target_latency > 0) {
-		int32_t queued = (int32_t)sound_target_latency - (int32_t)avail;
-		int32_t target = (int32_t)(sound_target_latency / 2);
-		int32_t err = target - queued;
-		double adj = (double)err * 0.015;
-		if (adj > 3.0) adj = 3.0;
-		if (adj < -3.0) adj = -3.0;
-		exact_out += adj;
-	}
+	unsigned queued = host_sound_queued_frames();
+	double effective_fps = vsync_lock ? refresh_rate : target_fps;
+	if (!vsync_lock && actual_fps > 20.0 && actual_fps < target_fps * 0.98)
+		effective_fps = actual_fps;
+	double base_ratio = ((double)sound_hw_rate / (double)GC_AUDIO_SAMPLE_RATE) *
+	                    (target_fps / effective_fps);
 
-	exact_out += resample_frac;
-	unsigned out_frames = (unsigned)exact_out;
-	resample_frac = exact_out - (double)out_frames;
-
-	if (out_frames > AUDIO_MAX_OUT_FRAMES)
-		out_frames = AUDIO_MAX_OUT_FRAMES;
-	if (out_frames > avail && avail > 0)
-		out_frames = avail;
-	if (out_frames == 0)
-		return;
-
-	for (unsigned i = 0; i < out_frames; i++) {
-		double pos = (double)i * (double)(src_frames - 1) / (double)(out_frames > 1 ? out_frames - 1 : 1);
-		unsigned lo = (unsigned)pos;
-		unsigned hi = lo + 1 < src_frames ? lo + 1 : lo;
-		double t = pos - (double)lo;
-		int32_t l = (int32_t)(src_interleaved[lo * 2 + 0] +
-		            (src_interleaved[hi * 2 + 0] - src_interleaved[lo * 2 + 0]) * t);
-		int32_t r = (int32_t)(src_interleaved[lo * 2 + 1] +
-		            (src_interleaved[hi * 2 + 1] - src_interleaved[lo * 2 + 1]) * t);
-		audio_out_stereo[i * 2 + 0] = (int16_t)l;
-		audio_out_stereo[i * 2 + 1] = (int16_t)r;
-	}
-
-	host_sound_write(audio_out_stereo, out_frames);
+	unsigned out_frames = audio_sync_resample(&audio_sync,
+	                                          (const int16_t *)src_interleaved,
+	                                          src_frames,
+	                                          audio_out_stereo,
+	                                          AUDIO_MAX_OUT_FRAMES,
+	                                          base_ratio,
+	                                          queued);
+	if (out_frames > 0)
+		host_sound_write(audio_out_stereo, out_frames);
 }
 
 /* ---- BIOS, Cartridge, Save States --------------------------------------- */
@@ -539,6 +525,7 @@ int bmcoleco_load_cart(const char *path)
 	build_cart_metadata(path);
 	bmcoleco_apply_palette();
 	bmcoleco_apply_video();
+	audio_sync_reset(&audio_sync);
 
 	char msg[160];
 	snprintf(msg, sizeof(msg), "Loaded %s [%s]", cart_display_name, cart_info_str);
@@ -554,6 +541,7 @@ void bmcoleco_reset_cart(void)
 	Cartridge::ForceConfiguration fcfg = build_force_config();
 	gc_core->ResetROM(&fcfg);
 	bmcoleco_apply_palette();
+	audio_sync_reset(&audio_sync);
 }
 
 static void state_path(int slot, char *out, size_t size)
@@ -633,6 +621,7 @@ int bmcoleco_load_state(int slot)
 	if (ok) {
 		bmcoleco_apply_palette();
 		bmcoleco_apply_video();
+		audio_sync_reset(&audio_sync);
 	}
 	return ok;
 }
@@ -685,6 +674,8 @@ extern "C" void bmcoleco_main(void)
 		bmcoleco_osd_open_browser();
 
 	double next_frame_time = host_time();
+	double last_game_time = 0.0;
+	double actual_fps = target_fps;
 
 	for (;;) {
 		handle_power_request();
@@ -702,9 +693,13 @@ extern "C" void bmcoleco_main(void)
 				host_video_present(1);
 				track_refresh_rate();
 				next_frame_time = host_time();
+				last_game_time = 0.0;
 				continue;
 			}
 			set_active_view(0);
+			audio_sync_reset(&audio_sync);
+			last_game_time = 0.0;
+			actual_fps = target_fps;
 		}
 
 		if (cart_loaded) {
@@ -752,11 +747,19 @@ extern "C" void bmcoleco_main(void)
 				break;
 			}
 
+			double frame_now = host_time();
+			if (last_game_time > 0.0) {
+				double dt = frame_now - last_game_time;
+				if (dt > 0.004 && dt < 0.100)
+					actual_fps = actual_fps * 0.95 + (1.0 / dt) * 0.05;
+			}
+			last_game_time = frame_now;
+
 			int sample_count = 0;
 			gc_core->RunToVBlank(NULL, gc_audio_buf, &sample_count, NULL, false);
 			sync_f18a_palette_if_needed();
 			copy_indexed_to_fb();
-			audio_output_frame(gc_audio_buf, sample_count);
+			audio_output_frame(gc_audio_buf, sample_count, actual_fps);
 
 			if (toast_msg[0] != '\0' && host_time() < toast_until)
 				bmcoleco_osd_draw_toast(fb_pixels, fb_pitch, 0, 0, game_w, game_h, toast_msg);

@@ -71,6 +71,10 @@ unsigned host_sound_open(unsigned freq, int channels, unsigned latency_frames);
 void host_sound_close(void);
 /* Frames that can be written without exceeding the latency. */
 unsigned host_sound_free_frames(void);
+/* Actual stereo frames currently queued for playback (not clamped to latency). */
+unsigned host_sound_queued_frames(void);
+/* Stereo frames transferred per hardware DMA interrupt (384 on Pi 4, 1536 on Pi 5). */
+unsigned host_sound_chunk_frames(void);
 /* The shortest sound buffer (audio_buffer_ms) that plays cleanly on this
    board, in ms; 0 if any will do. */
 unsigned host_sound_min_buffer_ms(void);
