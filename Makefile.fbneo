@@ -45,16 +45,13 @@ HAVE_UWP           := 0
 SUPPORT_LARGE_FILES := 1
 AUTOGEN_DATS       := 0
 
-# Save Circle flags before Makefile.common appends host-oriented flags.
-_SAVED_CFLAGS   := $(CFLAGS)
-_SAVED_CXXFLAGS := $(CXXFLAGS)
-
 include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.common
 include src/fbneo/fbneo_arcade.mk
 
-# Restore clean Circle CFLAGS/CXXFLAGS (we pass dedicated FBNEO_* flags below).
-CFLAGS   := $(_SAVED_CFLAGS)
-CXXFLAGS := $(_SAVED_CXXFLAGS)
+# Clear host-oriented flags appended by FBNeo's Makefile.common so Circle's
+# Rules.mk defines recursive CFLAGS/CPPFLAGS that see CIRCLE_STDLIB_INCLUDES.
+undefine CFLAGS
+undefine CXXFLAGS
 
 BUILD := build/fbneo
 FBNEO_C_OBJS   := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
