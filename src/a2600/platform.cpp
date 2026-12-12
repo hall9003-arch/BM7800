@@ -13,6 +13,7 @@
 
 #include "Cart.hxx"
 #include "Console.hxx"
+#include "M6532.hxx"
 #include "MD5.hxx"
 #include "OSystem.hxx"
 #include "Paddles.hxx"
@@ -558,12 +559,15 @@ int bm2600_load_cart(const char *path)
 	st_console->initializeVideo();
 	st_console->initializeAudio();
 
-	/* Enable USB mouse control when a paddle game is loaded. */
-	if (st_console->controller(Controller::Left).type() == Controller::Paddles) {
+	/* Enable USB mouse control and digital sensitivity when a paddle game is loaded. */
+	if (st_console->controller(Controller::Left).type() == Controller::Paddles ||
+	    st_console->controller(Controller::Right).type() == Controller::Paddles) {
 		Paddles::setDigitalSensitivity(50);
 		Paddles::setMouseSensitivity(5);
-		st_console->controller(Controller::Left).setMouseControl(
-		    Controller::Paddles, 0, Controller::Paddles, 1);
+		if (st_console->controller(Controller::Left).type() == Controller::Paddles) {
+			st_console->controller(Controller::Left).setMouseControl(
+			    Controller::Paddles, 0, Controller::Paddles, 1);
+		}
 	}
 
 	dc_block_reset();
@@ -818,6 +822,10 @@ extern "C" void bm2600_main(void)
 					actual_fps = actual_fps * 0.95 + (1.0 / dt) * 0.05;
 			}
 			last_game_time = frame_now;
+
+			/* Latch polled input events into RIOT (controllers, console switches,
+			 * and PA7 edge-detect) before emulating the frame. */
+			st_console->riot().update();
 
 			/* Emulate one Atari 2600 frame. */
 			TIA &tia = st_console->tia();

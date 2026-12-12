@@ -234,12 +234,13 @@ enum bm2600_hotkey bm2600_input_poll_game(OSystem *osystem, Console *console,
 	ev.set(Event::JoystickOneFire,   j[1].fire);
 	ev.set(Event::JoystickOneFire5,  j[1].fire5);
 
-	/* Digital paddle fallback (Left/Right + Fire) when a paddle game is loaded. */
-	ev.set(Event::PaddleZeroDecrease, j[0].left);
-	ev.set(Event::PaddleZeroIncrease, j[0].right);
+	/* Digital paddle fallback (Left/Right + Fire) when a paddle game is loaded.
+	 * Match Stella's Paddles.cxx polarity: Left increases resistance, Right decreases. */
+	ev.set(Event::PaddleZeroIncrease, j[0].left);
+	ev.set(Event::PaddleZeroDecrease, j[0].right);
 	ev.set(Event::PaddleZeroFire,     j[0].fire);
-	ev.set(Event::PaddleOneDecrease,  j[1].left);
-	ev.set(Event::PaddleOneIncrease,  j[1].right);
+	ev.set(Event::PaddleOneIncrease,  j[1].left);
+	ev.set(Event::PaddleOneDecrease,  j[1].right);
 	ev.set(Event::PaddleOneFire,      j[1].fire);
 
 	/* USB Mouse -> Paddle 0 (horizontal axis + left click). */
