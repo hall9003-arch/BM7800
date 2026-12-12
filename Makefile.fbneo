@@ -183,12 +183,12 @@ $(BUILD)/fbn/%.o: $(MAIN_FBNEO_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	@$(CPP) $(FBNEO_BASE_CPPFLAGS) $(FBNEO_CXX_FLAGS) -c -o $@ $<
 
-# Archive via response file because FBNeo has ~1000 object files.
+# Archive via response file because FBNeo has ~1100 object files.
 $(FBNEO_LIB): $(FBNEO_C_OBJS) $(FBNEO_CXX_OBJS)
 	@echo "  AR    $@ ($(words $^) objects)"
-	@rm -f $@ $@.in
 	$(file >$@.in,$^)
-	@$(AR) cr $@ @$@.in
+	@rm -f $@
+	@$(AR) crs $@ @$@.in
 	@rm -f $@.in
 
 $(TARGET).img: $(FBNEO_LIB)
