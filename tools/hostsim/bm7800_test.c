@@ -310,7 +310,7 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMFBNEO, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "kernel=bmfbneo-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bmfbneo-rpi5.img") != NULL);
-	assert(strstr(tb, "device_tree_address=0x08000000") != NULL);
+	assert(strstr(tb, "device_tree_address=0x0E000000") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmfbneo.txt") != NULL);
 
 	/* C64 ROM filename + size matching (canonical & VICE 3.x names) */

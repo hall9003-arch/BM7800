@@ -628,11 +628,9 @@ int bmfbneo_load_state(int slot)
 	return ok;
 }
 
-int bmfbneo_main(int argc, char **argv)
+void bmfbneo_main(void)
 {
-	(void)argc;
-	(void)argv;
-
+	host_log("BMFBNeo (FinalBurn Neo Arcade) core 1 starting");
 	config_load();
 
 	/* Ensure structured SD directories exist */
@@ -646,7 +644,8 @@ int bmfbneo_main(int argc, char **argv)
 	if (host_video_init_rgb565(BMFBNEO_MAX_W, BMFBNEO_MAX_H,
 	                           &fb_pixels, &fb_pitch_bytes) != 0) {
 		host_log("BMFBNeo: host_video_init_rgb565 failed");
-		return 1;
+		for (;;)
+			host_sleep_us(100000);
 	}
 	fb_pitch_pixels = fb_pitch_bytes / 2;
 
@@ -675,6 +674,7 @@ int bmfbneo_main(int argc, char **argv)
 	retro_set_input_poll(fbneo_input_poll_cb);
 	retro_set_input_state(fbneo_input_state_cb);
 	retro_init();
+	host_log("BMFBNeo: retro_init complete");
 
 	/* Optional cmdline auto-boot ROM (e.g. rom=/fbneo/roms/sf2.zip) */
 	const char *auto_rom = host_option("rom", "");
@@ -732,5 +732,4 @@ int bmfbneo_main(int argc, char **argv)
 	if (game_loaded)
 		retro_unload_game();
 	retro_deinit();
-	return 0;
 }

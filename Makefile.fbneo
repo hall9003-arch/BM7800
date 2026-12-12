@@ -59,7 +59,7 @@ include $(CIRCLEHOME)/Rules.mk
 
 INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
 
-LDFLAGS += --wrap=stat
+LDFLAGS += --wrap=stat --gc-sections
 
 EMU_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
               -DBM7800_GIT=\"$(BM7800_GIT)\" \

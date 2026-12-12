@@ -152,7 +152,7 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 {
 	const char *pi4_kernel;
 	const char *pi5_kernel;
-	const char *pi4_extra = "";
+	const char *dtb_extra = "";
 	const char *cmdline;
 	const char *label;
 	int n;
@@ -194,7 +194,8 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 	case BM_TARGET_BMFBNEO:
 		pi4_kernel = "bmfbneo-rpi4.img";
 		pi5_kernel = "bmfbneo-rpi5.img";
-		pi4_extra  = "device_tree_address=0x08000000\r\n";
+		/* Keep DTB well above BMFBNeo's image + BSS + Circle KERNEL_MAX_SIZE (192 MB). */
+		dtb_extra  = "device_tree_address=0x0E000000\r\n";
 		cmdline    = "cmdline-bmfbneo.txt";
 		label      = "BMFBNeo (FinalBurn Neo Arcade)";
 		break;
@@ -218,6 +219,7 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 	             "[pi5]\r\n"
 	             "arm_64bit=1\r\n"
 	             "kernel_address=0x80000\r\n"
+	             "%s"
 	             "kernel=%s\r\n"
 	             "framebuffer_depth=32\r\n"
 	             "framebuffer_ignore_alpha=1\r\n"
@@ -231,7 +233,7 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 	             "disable_splash=1\r\n"
 	             "boot_delay=0\r\n"
 	             "cmdline=%s\r\n",
-	             label, pi4_extra, pi4_kernel, pi5_kernel, cmdline);
+	             label, dtb_extra, pi4_kernel, dtb_extra, pi5_kernel, cmdline);
 	return (n > 0 && (size_t)n < out_size) ? n : -1;
 }
 

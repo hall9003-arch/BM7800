@@ -40,7 +40,7 @@ struct bmfbneo_config {
 
 extern struct bmfbneo_config bmfb_cfg;
 
-int bmfbneo_main(int argc, char **argv);
+void bmfbneo_main(void);
 
 int bmfbneo_load_rom(const char *path);
 void bmfbneo_reset(void);

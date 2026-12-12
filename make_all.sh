@@ -96,7 +96,7 @@ echo "BUILD CIRCLE-STDLIB for Raspberry Pi $RASPI (64-bit)"
 echo "=============================================================="
 cd "$CIRCLE_STDLIB"
 find . -name config.cache -delete
-./configure --raspberrypi=$RASPI --kernel-max-size 96 -p aarch64-none-elf-
+./configure --raspberrypi=$RASPI --kernel-max-size 192 -p aarch64-none-elf-
 make -C libs/circle clean >/dev/null 2>&1 || true
 make -j"$(nproc)"
 
@@ -144,5 +144,13 @@ echo "=============================================================="
 "$SRC_DIR/get_fbneo.sh"
 rm -f src/fbneo/*.o src/fbneo/*.d build/fbneo/kernel.o build/fbneo/logging.o "${FBNEO}.img" "${FBNEO}.elf" "${FBNEO}.lst" "${FBNEO}.map"
 make -f Makefile.fbneo TARGET="$FBNEO" -j"$(nproc)"
+FBNEO_END_HEX=$(aarch64-none-elf-nm -n "${FBNEO}.elf" | awk '$3 == "_end" { print $1; exit }')
+FBNEO_IMG_BYTES=$(wc -c < "${FBNEO}.img")
+echo "  ${FBNEO}.img: ${FBNEO_IMG_BYTES} bytes, _end=0x${FBNEO_END_HEX} (limit 0x0C080000)"
+if [ -n "$FBNEO_END_HEX" ] && [ $((0x$FBNEO_END_HEX)) -gt $((0x0C080000)) ]
+then
+    echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
+    exit 1
+fi
 echo
 echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEO}.img for $BOARD"
